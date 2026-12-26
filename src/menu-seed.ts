@@ -16,7 +16,9 @@ export const SEED_INFO = {
 // ملوخية 70، شوربة عنتر 50، عيش تميس 25، مكسرات من 100، ربع ممبار =
 // ربع الكيلو 300/4), and proteins split out of the printed mixes so a
 // built tray totals the printed mix (قاعدة بسمتي 45 + ربع فرخة 95 +
-// ثمن كفتة 75 = 215، ومع ثمن طرب 90 = 230؛ فرد حمام 150 + أرز 45 = 195).
+// ثمن طرب 90 = 230). وبأمر صاحب المطعم نفسه (2026-12-26):
+// ثمن كفتة بالعيش = 100، وفرد الحمام بالعيش = 155 — مش بالاشتقاق
+// من الميكسات. (ثمن كفتة + الأرز في المنيو يفضل 125 زي المطبوع.)
 export const SEED_TRAY: { kind: "base" | "component"; name: string; price: number }[] = [
   { kind: "base", name: "قاعدة أرز بسمتي", price: 45 },
   { kind: "base", name: "قاعدة أرز مصري", price: 40 },
@@ -24,9 +26,9 @@ export const SEED_TRAY: { kind: "base" | "component"; name: string; price: numbe
   { kind: "base", name: "صينية رز بـ250 جنيه", price: 250 },
   { kind: "base", name: "صينية رز بـ350 جنيه", price: 350 },
   { kind: "component", name: "ربع فرخة مشوي", price: 95 },
-  { kind: "component", name: "ثمن كفتة", price: 75 },
+  { kind: "component", name: "ثمن كفتة بالعيش", price: 100 },
   { kind: "component", name: "ثمن طرب", price: 90 },
-  { kind: "component", name: "فرد حمام محشي", price: 150 },
+  { kind: "component", name: "فرد حمام بالعيش", price: 155 },
   { kind: "component", name: "ربع ممبار", price: 75 },
   { kind: "component", name: "سمبوسك 4 قطع", price: 60 },
   { kind: "component", name: "طبق ورق عنب", price: 75 },

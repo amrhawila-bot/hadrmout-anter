@@ -204,6 +204,7 @@ type DishObj = {
   nameMat: THREE.MeshStandardMaterial;
   plateMat: THREE.MeshStandardMaterial;
   trimMat: THREE.MeshStandardMaterial | null;
+  vessel: VesselKind;
   foodScale: number;
   basePos: THREE.Vector3;
   R: number;
@@ -527,26 +528,25 @@ function buildScene(
   }
   scene.add(rollGroup);
 
-  // The named trays sit ON wide flat metal serving trays (صواني معدنية
-  // واسعة مسطحة): a broad flat silver flange the food picture is inset
-  // into, a short rolled edge, almost no wall — never a plate or bowl
-  // body. Total height is an eighth of the radius, and the metal is
-  // bright aluminium so it reads as a tray, not a dark-rimmed plate.
+  // The named trays sit ON wide GOLDEN serving trays (صينية دهبي بإطار
+  // عريض منقوش باسم المحل): a broad flat golden flange the food picture
+  // is inset into, a rolled golden edge, almost no wall — never a plate
+  // or bowl body, and the rim is a complete unbroken circle.
   const profile = [
-    [0.0, 0.015], [0.6, 0.015], [0.85, 0.03], [1.02, 0.07], [1.12, 0.115],
-    [1.14, 0.14], [1.1, 0.15], [1.02, 0.11], [0.88, 0.075], [0.6, 0.06], [0.0, 0.06],
+    [0.0, 0.015], [0.6, 0.015], [0.88, 0.03], [1.08, 0.07], [1.2, 0.115],
+    [1.24, 0.15], [1.2, 0.165], [1.06, 0.12], [0.9, 0.08], [0.6, 0.06], [0.0, 0.06],
   ].map(([x, y]) => new THREE.Vector2(x ?? 0, y ?? 0));
-  const trayGeo = new THREE.LatheGeometry(profile, 64);
-  const rimGeo = new THREE.TorusGeometry(1.115, 0.028, 14, 72).rotateX(Math.PI / 2);
+  const trayGeo = new THREE.LatheGeometry(profile, 72);
+  const rimGeo = new THREE.TorusGeometry(1.215, 0.032, 14, 80).rotateX(Math.PI / 2);
   const footGeo = new THREE.TorusGeometry(0.62, 0.024, 10, 56).rotateX(Math.PI / 2);
-  // brushed aluminium: fine concentric streaks so the wall catches light
-  // in bands instead of reading as a flat grey disc
+  // brushed gold: fine concentric streaks so the golden wall catches
+  // light in bands instead of reading as a flat yellow disc
   const metalTex = canvasTexture(512, 256, (g) => {
-    g.fillStyle = "#e8edf1";
+    g.fillStyle = "#d9a441";
     g.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 900; i++) {
       const y = Math.random() * 256;
-      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,255,255,.20)" : "rgba(70,80,92,.18)";
+      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,236,170,.28)" : "rgba(120,74,8,.22)";
       g.lineWidth = Math.random() * 1.6 + 0.4;
       g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + (Math.random() - 0.5) * 3); g.stroke();
     }
@@ -569,7 +569,7 @@ function buildScene(
     geo: THREE.BufferGeometry; color: number; roughness: number; metalness: number;
     env: number; foodY: number; foodScale: number; aoY: number;
   }> = {
-    tray:      { geo: trayGeo,      color: 0xdfe5ea, roughness: 0.3,  metalness: 0.55, env: 0.9,  foodY: 0.17,  foodScale: 1.1,  aoY: 0.105 },
+    tray:      { geo: trayGeo,      color: 0xe8b558, roughness: 0.3,  metalness: 0.85, env: 1.0,  foodY: 0.17,  foodScale: 1.0,  aoY: 0.105 },
     plate:     { geo: plateGeo2,    color: 0xfffaf2, roughness: 0.42, metalness: 0,    env: 0.3,  foodY: 0.17, foodScale: 1,    aoY: 0.165 },
     bowl:      { geo: bowlGeo,      color: 0xf3e6d0, roughness: 0.5,  metalness: 0,    env: 0.3,  foodY: 0.36, foodScale: 0.97, aoY: 0.35 },
     clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.42, foodScale: 1.0,  aoY: 0.37 },
@@ -620,40 +620,61 @@ function buildScene(
     g.fillRect(0, 0, 256, 256);
   });
   const blobGeo = new THREE.PlaneGeometry(3.15, 3.15).rotateX(-Math.PI / 2);
-  // «حضرموت عنتر» engraved around the metal rim: the name four times
-  // around a transparent ring lying on the rim flange, dark-cut with a
-  // gold relief highlight; the copy at the front reads upright
+  // «حضرموت عنتر» engraved on the WIDE golden frame (نقشة عريضة باسم
+  // المحل): an opaque golden annulus with an engraved diamond-pattern
+  // row and the shop name cut dark with a light relief highlight four
+  // times around; the copy at the front reads upright. The band is the
+  // tray's frame itself, complete and unbroken all the way around.
   const nameTex = canvasTexture(1024, 1024, (g) => {
     g.clearRect(0, 0, 1024, 1024);
-    // transparent flange: only the gold engraving sits on the silver,
-    // no dark band — a dark ring made the tray read as a plate
+    const gold = g.createRadialGradient(512, 512, 350, 512, 512, 512);
+    gold.addColorStop(0, "#b57f22");
+    gold.addColorStop(0.35, "#e9bc5c");
+    gold.addColorStop(0.62, "#f6d67c");
+    gold.addColorStop(0.85, "#d9a441");
+    gold.addColorStop(1, "#9a6a18");
     g.beginPath();
-    g.arc(512, 512, 500, 0, Math.PI * 2);
-    g.strokeStyle = "rgba(160,110,20,.55)";
-    g.lineWidth = 5;
-    g.stroke();
-    g.beginPath();
-    g.arc(512, 512, 424, 0, Math.PI * 2);
-    g.strokeStyle = "rgba(160,110,20,.4)";
-    g.lineWidth = 4;
-    g.stroke();
-    g.font = '700 50px "Aref Ruqaa", "Cairo", serif';
+    g.arc(512, 512, 510, 0, Math.PI * 2);
+    g.arc(512, 512, 352, 0, Math.PI * 2, true);
+    g.fillStyle = gold;
+    g.fill();
+    const ring = (r: number, style: string, width: number) => {
+      g.beginPath(); g.arc(512, 512, r, 0, Math.PI * 2);
+      g.strokeStyle = style; g.lineWidth = width; g.stroke();
+    };
+    ring(506, "rgba(90,55,5,.9)", 6);
+    ring(492, "rgba(255,240,190,.75)", 3);
+    ring(414, "rgba(90,55,5,.65)", 4);
+    ring(366, "rgba(90,55,5,.8)", 5);
+    ring(358, "rgba(255,240,190,.6)", 3);
+    // engraved diamond pattern row between the name and the inner edge
+    for (let k = 0; k < 56; k++) {
+      const a = (k / 56) * Math.PI * 2;
+      const x = 512 + Math.cos(a) * 390, y = 512 + Math.sin(a) * 390;
+      g.save(); g.translate(x, y); g.rotate(a + Math.PI / 4);
+      g.fillStyle = "rgba(90,55,5,.85)";
+      g.fillRect(-7, -7, 14, 14);
+      g.fillStyle = "#f6d67c";
+      g.fillRect(-3.5, -3.5, 7, 7);
+      g.restore();
+    }
+    g.font = '700 62px "Aref Ruqaa", "Cairo", serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 2 + (k * Math.PI) / 2;
-      const x = 512 + Math.cos(a) * 462, y = 512 + Math.sin(a) * 462;
+      const x = 512 + Math.cos(a) * 456, y = 512 + Math.sin(a) * 456;
       g.save();
       g.translate(x, y);
       g.rotate(a - Math.PI / 2);
-      g.fillStyle = "rgba(20,10,0,.9)";
-      g.fillText("✦ حضرموت عنتر ✦", 0, 2.5);
-      g.fillStyle = "#8a5f10";
+      g.fillStyle = "rgba(255,244,200,.85)";
+      g.fillText("✦ حضرموت عنتر ✦", 0, 3);
+      g.fillStyle = "#5e3c05";
       g.fillText("✦ حضرموت عنتر ✦", 0, 0);
       g.restore();
     }
   });
-  const nameGeo = new THREE.RingGeometry(0.88, 1.12, 72).rotateX(-Math.PI / 2);
+  const nameGeo = new THREE.RingGeometry(0.84, 1.22, 80).rotateX(-Math.PI / 2);
   // a readable nameplate on the tray's front rim (the ring engraving alone
   // is too small to read at sofra size): bronze pill, gold shop name
   const plateTex = canvasTexture(640, 150, (g) => {
@@ -702,7 +723,31 @@ function buildScene(
     img.decoding = "async";
     img.fetchPriority = priority;
     img.onload = () => {
-      const tex = new THREE.Texture(img);
+      // Tray pictures are clipped to a clean ellipse inside the golden
+      // frame: the source cutouts have straight eaten chords at the
+      // sides, and the round mask hides them under the frame's inner
+      // edge so the rim reads complete all the way around.
+      let source: HTMLImageElement | HTMLCanvasElement = img;
+      if (dish.vessel === "tray") {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext("2d");
+        if (g) {
+          g.drawImage(img, 0, 0);
+          g.globalCompositeOperation = "destination-in";
+          g.save();
+          g.translate(c.width / 2, c.height * 0.47);
+          g.scale(1, c.height / c.width);
+          const grad = g.createRadialGradient(0, 0, c.width * 0.40, 0, 0, c.width * 0.475);
+          grad.addColorStop(0, "rgba(0,0,0,1)");
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = grad;
+          g.beginPath(); g.arc(0, 0, c.width * 0.475, 0, Math.PI * 2); g.fill();
+          g.restore();
+          source = c;
+        }
+      }
+      const tex = new THREE.Texture(source);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
       tex.needsUpdate = true;
@@ -745,7 +790,7 @@ function buildScene(
     if (vessel === "tray") {
       // short rolled rim + low foot ring: a flat serving tray
       const rimRing = new THREE.Mesh(rimGeo, baseMat);
-      rimRing.position.y = 0.135;
+      rimRing.position.y = 0.145;
       rimRing.castShadow = true;
       spin.add(rimRing);
       const foot = new THREE.Mesh(footGeo, baseMat);
@@ -761,11 +806,11 @@ function buildScene(
     }
     // engraved shop name on the rim flange — trays only, never plates
     const nameMat = new THREE.MeshStandardMaterial({
-      map: nameTex, transparent: true, roughness: 0.35, metalness: 0.55,
-      envMapIntensity: 0.7, depthWrite: false,
+      map: nameTex, transparent: true, roughness: 0.32, metalness: 0.8,
+      envMapIntensity: 0.9, depthWrite: false,
     });
     const nameRing = new THREE.Mesh(nameGeo, nameMat);
-    nameRing.position.y = 0.152;
+    nameRing.position.y = 0.163;
     nameRing.renderOrder = 2;
     nameRing.visible = vessel === "tray";
     spin.add(nameRing);
@@ -783,7 +828,7 @@ function buildScene(
     });
     const ao = new THREE.Mesh(aoGeo, aoMat);
     ao.position.y = spec.aoY;
-    ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 0.88 : 1);
+    ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 0.8 : 1);
     ao.renderOrder = 1;
     ao.visible = vessel === "tray";
     spin.add(ao);
@@ -817,7 +862,7 @@ function buildScene(
     scene.add(group);
     const dish: DishObj = {
       key: `${kind}-${item.id}`, item, kind, group, spin, foodMat, baseMat,
-      blob, blobMat, aoMat, nameMat, plateMat, trimMat, foodScale: vessel === "tray" ? spec.foodScale : 1,
+      blob, blobMat, aoMat, nameMat, plateMat, trimMat, vessel, foodScale: vessel === "tray" ? spec.foodScale : 1,
       basePos: new THREE.Vector3(), R: 1, flyAt: 0, flyDur: 0.9, landed: false,
       dim: 1, dimTarget: 1, labelEl: null,
     };

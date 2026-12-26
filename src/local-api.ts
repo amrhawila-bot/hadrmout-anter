@@ -141,13 +141,34 @@ function normalizeState(value: unknown): LocalState | null {
 
 // One-time printed-menu price check (owner reported «الاسعار باظت», then
 // «كل حاجه ب ٥٠ ازاي» — tray additions had a flat 50 rate; check v2
-// reprices them from the printed menu):
+// reprices them from the printed menu; checks v3/v4 are the owner's own
+// corrections «ثمن الكفته با العيش» بـ100 و«فرد الحمام با العيش ١٥٥»
+// — وثمن الكفتة بالرز في المنيو يفضل 125 زي ما هو):
 // every seed item/tray option still present under its printed name gets
 // its printed price back, whatever an older stored state had. Names,
 // photos, availability, added items and every other admin edit stay;
 // after this runs once, admin price edits stick as before.
 function repairPrices(state: LocalState): LocalState {
-  if (state.pricesChecked === 2) return state;
+  if (state.pricesChecked === 4) return state;
+  if (state.pricesChecked === 2 || state.pricesChecked === 3) {
+    // Owner's prices only: ثمن كفتة 75 (derived) / 50 (flat) / 100 →
+    // ثمن كفتة بالعيش 100; فرد حمام محشي 150 / 50 → فرد حمام بالعيش 155.
+    // Any other admin-set price, and every other edit, stays.
+    for (const opt of state.trayOptions) {
+      if (opt.kind !== "component") continue;
+      if (opt.name === "ثمن كفتة" && (opt.price === 75 || opt.price === 50 || opt.price === 100)) {
+        opt.name = "ثمن كفتة بالعيش";
+        opt.price = 100;
+      }
+      if (opt.name === "فرد حمام محشي" && (opt.price === 150 || opt.price === 50)) {
+        opt.name = "فرد حمام بالعيش";
+        opt.price = 155;
+      }
+    }
+    state.pricesChecked = 4;
+    try { saveState(state); } catch { /* repaired in memory at least */ }
+    return state;
+  }
   const slugById = new Map(state.categories.map((c) => [c.id, c.slug]));
   const seedPrice = new Map<string, Size[]>();
   for (const cat of SEED_MENU) {
@@ -166,10 +187,13 @@ function repairPrices(state: LocalState): LocalState {
   }
   const seedTray = new Map(SEED_TRAY.map((t) => [`${t.kind}\n${t.name}`, t.price]));
   for (const opt of state.trayOptions) {
+    // Owner renamed these components (v3/v4); older states carry old names.
+    if (opt.kind === "component" && opt.name === "فرد حمام محشي") opt.name = "فرد حمام بالعيش";
+    if (opt.kind === "component" && opt.name === "ثمن كفتة") opt.name = "ثمن كفتة بالعيش";
     const price = seedTray.get(`${opt.kind}\n${opt.name}`);
     if (price !== undefined) opt.price = price;
   }
-  state.pricesChecked = 2;
+  state.pricesChecked = 4;
   try { saveState(state); } catch { /* repaired in memory at least */ }
   return state;
 }

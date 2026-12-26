@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaTopScrim, setFailureNoticeText } from "@hatch/space-sdk/client";
 import { api, type ApiResponse } from "./api";
@@ -259,7 +259,9 @@ export function App() {
                     <li key={item.id} className="flex items-center gap-2 border-b border-[#fff6e6]/10 py-1.5 last:border-0">
                       <button type="button" disabled={!item.available} onClick={() => goItem(item)}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1 text-right disabled:opacity-50">
-                        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />
+                        {isTrayItem(item, data.categories)
+                          ? <GoldenTrayFrame src={itemDish(item, data.categories, data.items)} alt="" className="w-14 shrink-0" />
+                          : <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />}
                         <span className="min-w-0">
                           <span className="block text-[15px] leading-5 font-extrabold text-balance text-[#fffaf0]">{item.name}</span>
                           <span className="block text-[12px] leading-4 font-bold text-[#fff1cf]/75">
@@ -346,6 +348,7 @@ export function App() {
         <DishFocus
           key={selected.id}
           item={selected}
+          categories={data.categories}
           showImg={!webglOk}
           onVariantImg={setDetailImg}
           imgSrc={itemDish(selected, data.categories, data.items)}
@@ -439,8 +442,66 @@ function CatButton({ label, active, onClick }: { label: string; active: boolean;
   );
 }
 
-function DishFocus({ item, imgSrc, showImg, onVariantImg, chestApplies, backLabel, onClose, onBackToCategory, onAddToTray }: {
-  item: Item; imgSrc: string; showImg: boolean; onVariantImg: (src: string) => void;
+// Golden tray frame (صينية دهبي بإطار عريض منقوش باسم المحل): the food
+// picture is clipped to a clean ellipse inside a wide golden frame with
+// an engraved diamond pattern and «حضرموت عنتر» cut into the band, so
+// the rim is complete and unbroken — no eaten straight chords from the
+// source cutouts ever show.
+function GoldenTrayFrame({ src, alt, className = "", imgClassName = "" }: {
+  src: string; alt: string; className?: string; imgClassName?: string;
+}) {
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const diamonds = Array.from({ length: 52 }, (_, k) => {
+    const a = (k / 52) * Math.PI * 2;
+    return { x: 200 + Math.cos(a) * 178, y: 176 + Math.sin(a) * 154, r: (a * 180) / Math.PI + 45 };
+  });
+  return (
+    <span className={`relative block aspect-[400/352] ${className}`}>
+      <img src={src} alt={alt} draggable={false} decoding="async"
+        className={`absolute top-1/2 left-1/2 h-[86%] w-[86%] -translate-x-1/2 -translate-y-1/2 object-cover [clip-path:ellipse(50%_50%_at_50%_50%)] ${imgClassName}`} />
+      <svg viewBox="0 0 400 352" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full drop-shadow-[0_16px_14px_rgba(0,0,0,.62)]">
+        <defs>
+          <radialGradient id={`gold-${gid}`} cx="50%" cy="42%" r="65%">
+            <stop offset="72%" stopColor="#b57f22" />
+            <stop offset="84%" stopColor="#f6d67c" />
+            <stop offset="93%" stopColor="#d9a441" />
+            <stop offset="100%" stopColor="#8a5f10" />
+          </radialGradient>
+        </defs>
+        <path fillRule="evenodd" fill={`url(#gold-${gid})`}
+          d="M200,4 a196,172 0 1,0 .001,0 Z M200,36 a164,140 0 1,1 -.001,0 Z" />
+        <ellipse cx="200" cy="176" rx="193" ry="169" fill="none" stroke="rgba(90,55,5,.9)" strokeWidth="3" />
+        <ellipse cx="200" cy="176" rx="186" ry="162" fill="none" stroke="rgba(255,240,190,.7)" strokeWidth="1.6" />
+        <ellipse cx="200" cy="176" rx="167" ry="143" fill="none" stroke="rgba(90,55,5,.75)" strokeWidth="2.4" />
+        {diamonds.map((d, i) => (
+          <g key={i} transform={`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)}) rotate(${d.r.toFixed(1)})`}>
+            <rect x="-5" y="-5" width="10" height="10" fill="rgba(90,55,5,.85)" />
+            <rect x="-2.4" y="-2.4" width="4.8" height="4.8" fill="#f6d67c" />
+          </g>
+        ))}
+        {[
+          { x: 200, y: 330, r: 0 }, { x: 200, y: 24, r: 180 },
+          { x: 22, y: 176, r: -90 }, { x: 378, y: 176, r: 90 },
+        ].map((t, i) => (
+          <g key={i} transform={`translate(${t.x} ${t.y}) rotate(${t.r})`}>
+            <text textAnchor="middle" dominantBaseline="middle" fontSize="21" fontWeight="700"
+              fontFamily='"Aref Ruqaa","Cairo",serif' fill="rgba(255,244,200,.85)" y="1.6">✦ حضرموت عنتر ✦</text>
+            <text textAnchor="middle" dominantBaseline="middle" fontSize="21" fontWeight="700"
+              fontFamily='"Aref Ruqaa","Cairo",serif' fill="#5e3c05">✦ حضرموت عنتر ✦</text>
+          </g>
+        ))}
+      </svg>
+    </span>
+  );
+}
+
+function isTrayItem(item: Item, categories: Menu["categories"]): boolean {
+  const slug = categories.find((c) => c.id === item.categoryId)?.slug ?? "";
+  return slug === "trays" || slug === "family" || /خروف|تيس/.test(item.name);
+}
+
+function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, onClose, onBackToCategory, onAddToTray }: {
+  item: Item; categories: Menu["categories"]; imgSrc: string; showImg: boolean; onVariantImg: (src: string) => void;
   chestApplies: boolean; backLabel: string;
   onClose: () => void; onBackToCategory: () => void;
   onAddToTray: (extra: TrayCustom) => void;
@@ -471,8 +532,13 @@ function DishFocus({ item, imgSrc, showImg, onVariantImg, chestApplies, backLabe
               <span aria-hidden="true" className="steam-wisp" style={{ left: "46%", animationDelay: ".65s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "57%", animationDelay: "1.3s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "68%", animationDelay: "1.95s" }} />
-              <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
-                className="detail-dish-in dish-cutout h-[min(64vw,38dvh)] w-full object-contain sm:h-[min(42vw,48dvh)] sm:w-[min(42vw,52dvh)]" />
+              {isTrayItem(item, categories) ? (
+                <GoldenTrayFrame key={shownImg} src={shownImg} alt={item.name}
+                  className="detail-dish-in w-full sm:w-[min(42vw,52dvh)]" />
+              ) : (
+                <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
+                  className="detail-dish-in dish-cutout h-[min(64vw,38dvh)] w-full object-contain sm:h-[min(42vw,48dvh)] sm:w-[min(42vw,52dvh)]" />
+              )}
             </span>
           )}
         </div>
@@ -786,7 +852,9 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
     return (
       <div key={item.id} className={`relative flex flex-col items-center rounded-2xl px-1.5 pt-2 pb-2 backdrop-blur ${n > 0 ? "bg-[#fff6e6]/95 text-[#7d0a16]" : "bg-[#1c0708]/50 text-[#fffaf0]"}`}>
         {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gold)] text-[11px] font-black text-[#fffaf0]">✓</span>}
-        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />
+        {isTrayItem(item, data.categories)
+          ? <GoldenTrayFrame src={itemDish(item, data.categories, data.items)} alt="" className="w-full max-w-24" />
+          : <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />}
         <span className="mt-1 min-h-8 text-center text-[11.5px] leading-4 font-extrabold text-balance">{item.name}</span>
         <span className={`text-[12.5px] font-black ${n > 0 ? "text-[#b51222]" : "text-[#ffd51e]"}`}>{fmt(minPrice(item))}</span>
         <span className="mt-1 flex items-center gap-1">
@@ -838,12 +906,9 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
             everything on it; search/buttons/total bar stay clear of it */}
         <div className="relative mx-auto mt-2 aspect-square transition-[width] duration-700 ease-out"
           style={{ width: `min(${(100 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(620 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
-          <img src={base ? trayBaseImg(base.name) : trayBaseImg("")}
+          <GoldenTrayFrame src={base ? trayBaseImg(base.name) : trayBaseImg("")}
             alt={base ? baseLabel(base.name) : "صينية رز"}
-            decoding="async"
-            draggable={false}
-            className="dish-cutout absolute top-1/2 left-1/2 w-[97%] -translate-x-1/2 -translate-y-1/2 object-contain"
-            style={{ filter: "saturate(1.05) contrast(1.03) drop-shadow(0 16px 14px rgba(0,0,0,.62))" }} />
+            className="absolute top-1/2 left-1/2 w-[99%] -translate-x-1/2 -translate-y-1/2" />
           {layers.map((layer, i) => {
             const pos = layout[i] ?? { x: 50, y: 50, w: 20 };
             return (
@@ -865,11 +930,6 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
               </span>
             );
           })}
-          {/* the shop's name engraved on the tray's front rim */}
-          <span aria-hidden="true"
-            className="font-ruqaa pointer-events-none absolute bottom-[5.5%] left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#ffd51e]/80 bg-gradient-to-b from-[#b51222]/95 via-[#7d0a16]/95 to-[#4d060e]/95 px-4 py-0.5 text-[15px] leading-6 font-bold whitespace-nowrap text-[#ffd51e] shadow-[0_3px_10px_rgba(0,0,0,.65),inset_0_1px_0_rgba(255,240,170,.5)] [text-shadow:0_1px_2px_rgba(0,0,0,.9)] sm:text-[17px]">
-            ✦ حضرموت عنتر ✦
-          </span>
           <span className="absolute top-2 right-3 z-20 rounded-full bg-[#1c0708]/70 px-3 py-1 text-[12px] font-black text-[#ffd51e] backdrop-blur">
             {count === 0 ? "الصينية لسه فاضية" : `${count} مكوّن على الصينية`}
           </span>
