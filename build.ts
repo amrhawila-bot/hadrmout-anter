@@ -46,6 +46,22 @@ if (!result.success) {
   throw new Error("Standalone build failed");
 }
 
+// The seven sofra tray pictures preload from the HTML head, before the
+// JS bundle even parses, so the trays are on the carpet instantly.
+{
+  const trayAssets = result.outputs
+    .map((o) => o.path.split("/dist/")[1] ?? "")
+    .filter((rel) => /^assets\/tray-(tawfeer|laylat|royal|torta|arees|wohosh|habayeb)-/.test(rel));
+  if (trayAssets.length > 0) {
+    const indexPath = join(outdir, "index.html");
+    const html = await Bun.file(indexPath).text();
+    const links = trayAssets
+      .map((rel) => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="/${rel}" />`)
+      .join("\n    ");
+    await Bun.write(indexPath, html.replace("</head>", `    ${links}\n  </head>`));
+  }
+}
+
 // The service worker ships as a plain file at the site root.
 await Bun.write(join(outdir, "sw.js"), Bun.file(join(root, "sw.js")));
 

@@ -110,21 +110,14 @@ export function App() {
         img.onload = img.onerror = () => pump();
         img.src = src;
       };
-      for (let i = 0; i < 3; i++) pump();
+      for (let i = 0; i < 6; i++) pump();
     };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (h: number) => void;
-    };
-    let idleHandle: number | undefined;
-    let timer: number | undefined;
-    if (w.requestIdleCallback) idleHandle = w.requestIdleCallback(start, { timeout: 2000 });
-    else timer = window.setTimeout(start, 1500);
-    return () => {
-      cancelled = true;
-      if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
+    // Start right away (low priority, six at a time): waiting for idle
+    // meant a fast tap into a category could still catch its pictures
+    // downloading. High-priority on-screen pictures always win the
+    // connection over this background queue.
+    start();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {

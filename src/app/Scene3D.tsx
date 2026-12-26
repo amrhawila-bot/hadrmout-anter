@@ -624,9 +624,9 @@ function buildScene(
   // contact shadow: dense core under the foot, soft falloff on the cloth
   const blobTex = canvasTexture(256, 256, (g) => {
     const rad = g.createRadialGradient(128, 128, 8, 128, 128, 126);
-    rad.addColorStop(0, "rgba(0,0,0,.72)");
-    rad.addColorStop(0.52, "rgba(0,0,0,.48)");
-    rad.addColorStop(0.8, "rgba(0,0,0,.2)");
+    rad.addColorStop(0, "rgba(0,0,0,.46)");
+    rad.addColorStop(0.52, "rgba(0,0,0,.26)");
+    rad.addColorStop(0.8, "rgba(0,0,0,.09)");
     rad.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = rad;
     g.fillRect(0, 0, 256, 256);
@@ -724,7 +724,7 @@ function buildScene(
       const food = dish.spin.children.find((c) => c.name === "food");
       // tray food spans almost the whole tray (visible r ~1.12 of the
       // 1.22 rim); other dishes keep their picture size
-      const baseW = dish.vessel === "tray" ? 2.58 : 1.86;
+      const baseW = dish.vessel === "tray" ? 2.58 : 1.94;
       if (food) food.scale.set(baseW * dish.foodScale, 1,
         clamp(baseW / aspect, 1.12, dish.vessel === "tray" ? 3.0 : 2.3) * dish.foodScale);
     };
@@ -851,7 +851,7 @@ function buildScene(
     // body, rim and shadows stay fully lit 3D around it. Dimming still
     // works through the material colour multiplier.
     const foodMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0, alphaTest: 0.45,
+      color: 0xffffff, transparent: true, opacity: 0, alphaTest: 0.12,
       side: THREE.DoubleSide, toneMapped: false, fog: false,
     });
     const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : flatGeo, foodMat);
@@ -866,10 +866,12 @@ function buildScene(
       food.position.y = vessel === "tray" ? spec.foodY : 0.03;
     }
     const picScale = vessel === "tray" ? spec.foodScale : 1;
-    const picW = vessel === "tray" ? 2.58 : 1.86;
+    const picW = vessel === "tray" ? 2.58 : 1.94;
     food.scale.set(picW * picScale, 1, picW * picScale);
-    food.castShadow = true;
-    food.receiveShadow = true;
+    // No cast shadow from the flat picture plane (it threw a big dark
+    // shape across the cloth); the small soft blob below is the shadow.
+    food.castShadow = false;
+    food.receiveShadow = false;
     spin.add(food);
     const blobMat = new THREE.MeshBasicMaterial({
       map: blobTex, transparent: true, depthWrite: false,
@@ -877,7 +879,7 @@ function buildScene(
     const blob = new THREE.Mesh(blobGeo, blobMat);
     // shadow falls away from the side key, slightly elliptical
     blob.position.set(-0.1, 0.015, -0.06);
-    blob.scale.set(0.72, 1, 0.62);
+    blob.scale.set(0.56, 1, 0.48);
     blob.renderOrder = 1;
     group.add(blob);
     scene.add(group);
@@ -969,9 +971,9 @@ function buildScene(
   // it), both rows well inside the carpet bands so no tray or name
   // plate is ever clipped by an edge.
   const TRAY_LAYOUT = [
-    { x: -5.5, z: -3.3, R: 1.52 }, { x: -1.83, z: -3.3, R: 1.52 },
-    { x: 1.83, z: -3.3, R: 1.52 }, { x: 5.5, z: -3.3, R: 1.52 },
-    { x: -3.7, z: 1.35, R: 1.62 }, { x: 0, z: 1.35, R: 1.62 }, { x: 3.7, z: 1.35, R: 1.62 },
+    { x: -5.05, z: -3.3, R: 1.46 }, { x: -1.68, z: -3.3, R: 1.46 },
+    { x: 1.68, z: -3.3, R: 1.46 }, { x: 5.05, z: -3.3, R: 1.46 },
+    { x: -3.55, z: 1.35, R: 1.56 }, { x: 0, z: 1.35, R: 1.56 }, { x: 3.55, z: 1.35, R: 1.56 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
@@ -1115,15 +1117,15 @@ function buildScene(
       // +2.95 (not just the dish diameter): front-row dishes are
       // magnified by perspective and clipped at the screen edge with
       // a tighter fit.
-      const fitW = (visibleCols - 1) * gridPitchX + 2.95;
-      dist = fit(Math.max(fitW, 7.6), portrait ? 4.3 : 4.1);
+      const fitW = (visibleCols - 1) * gridPitchX + 3.2;
+      dist = fit(Math.max(fitW, 7.9), portrait ? 4.45 : 4.1);
       elevDeg = portrait ? 52 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
       // on wide screens the trays spread along the strip (see frame())
       // tilted like the video (50°) so the carpet foreshortens into a
       // trapezoid and the tray walls/shadows show, not a top-down plan
-      dist = fit(12.9 * clamp(aspect / 1.35, 1, 1.42), 4.65);
+      dist = fit(13.5 * clamp(aspect / 1.35, 1, 1.42), 4.65);
       elevDeg = 47;
       if (!introDone) {
         const t = easeInOut(clamp(time / UNROLL, 0, 1));
@@ -1201,8 +1203,8 @@ function buildScene(
     const spread = 1 + Math.min(0.55, hgt * 0.09);
     // Small, soft contact shadow hugging the dish — never a big dark
     // halo spreading across the carpet.
-    dish.blob.scale.set(0.72 * spread, 1, 0.62 * spread);
-    dish.blobMat.opacity = 0.55 * clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
+    dish.blob.scale.set(0.56 * spread, 1, 0.48 * spread);
+    dish.blobMat.opacity = 0.34 * clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
     // HTML label projected from the dish
     const el = labelRefs.get(dish.key);
     if (!el) return;
@@ -1367,10 +1369,10 @@ function buildScene(
       // the half-width and centre it just past the quarter mark, so
       // anchor + radius stays inside the magnified frustum and the
       // whole tray (rim included) clears the left edge.
-      const endScale = clamp((halfW * 0.36) / radiusFactor, 0.8, 1.55);
+      const endScale = clamp((halfW * 0.33) / radiusFactor, 0.8, 1.55);
       const endR = endScale * radiusFactor;
       const anchorY = clamp(endR * 0.72 + 0.3, 1.25, 1.85);
-      const anchor = new THREE.Vector3(want.target.x - halfW * 0.52, anchorY, want.target.z + 0.85);
+      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, anchorY, want.target.z + 0.85);
       const pos = d.startPos.clone().lerp(anchor, e);
       pos.y += Math.sin(e * Math.PI) * 1.15;
       if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.05;

@@ -360,11 +360,11 @@ body { font-family: "Cairo", system-ui, sans-serif; }
   background-position: 0 0, 8px 0, 0 0;
 }
 .band-h { border-top: 2px solid rgba(255,213,30,.75); border-bottom: 2px solid rgba(255,213,30,.75); }
-.dish-cutout { filter: saturate(1.07) contrast(1.03) drop-shadow(0 12px 10px rgba(0,0,0,.6)); }
-.dish-cutout-sm { filter: drop-shadow(0 7px 6px rgba(0,0,0,.6)); }
+.dish-cutout { filter: saturate(1.07) contrast(1.03) drop-shadow(0 4px 5px rgba(0,0,0,.3)); }
+.dish-cutout-sm { filter: drop-shadow(0 3px 4px rgba(0,0,0,.28)); }
 /* Food pieces resting directly on the tray rice: soft contact shadow only,
    no plate or bowl outline around them. */
-.tray-piece { filter: saturate(1.07) contrast(1.03) drop-shadow(0 6px 5px rgba(58,30,4,.45)); }
+.tray-piece { filter: saturate(1.07) contrast(1.03) drop-shadow(0 3px 3px rgba(58,30,4,.28)); }
 
 .world-cam { transition: transform 1.15s cubic-bezier(.25,.8,.25,1), filter 1.15s ease; will-change: transform, filter; }
 .scene-persp { perspective: 1200px; perspective-origin: 50% 40%; }
