@@ -442,51 +442,51 @@ function CatButton({ label, active, onClick }: { label: string; active: boolean;
   );
 }
 
-// Golden tray frame (صينية دهبي بإطار عريض منقوش باسم المحل): the food
-// picture is clipped to a clean ellipse inside a wide golden frame with
-// an engraved diamond pattern and «حضرموت عنتر» cut into the band, so
-// the rim is complete and unbroken — no eaten straight chords from the
-// source cutouts ever show.
+// Golden tray frame (داير دهبي رفيع أنيق): the food picture is clipped
+// to a clean ellipse filling the tray almost to the edge, inside a
+// THIN deep-gold rim engraved with a fine diamond row and «حضرموت
+// عنتر». The rim is complete and unbroken — no eaten straight chords
+// from the source cutouts ever show — and the food is the hero.
 function GoldenTrayFrame({ src, alt, className = "", imgClassName = "" }: {
   src: string; alt: string; className?: string; imgClassName?: string;
 }) {
   const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const diamonds = Array.from({ length: 52 }, (_, k) => {
-    const a = (k / 52) * Math.PI * 2;
-    return { x: 200 + Math.cos(a) * 178, y: 176 + Math.sin(a) * 154, r: (a * 180) / Math.PI + 45 };
+  const diamonds = Array.from({ length: 64 }, (_, k) => {
+    const a = (k / 64) * Math.PI * 2;
+    return { x: 200 + Math.cos(a) * 188.5, y: 176 + Math.sin(a) * 164.5, r: (a * 180) / Math.PI + 45 };
   });
   return (
     <span className={`relative block aspect-[400/352] ${className}`}>
       <img src={src} alt={alt} draggable={false} decoding="async"
-        className={`absolute top-1/2 left-1/2 h-[86%] w-[86%] -translate-x-1/2 -translate-y-1/2 object-cover [clip-path:ellipse(50%_50%_at_50%_50%)] ${imgClassName}`} />
-      <svg viewBox="0 0 400 352" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full drop-shadow-[0_16px_14px_rgba(0,0,0,.62)]">
+        className={`absolute top-1/2 left-1/2 h-[94%] w-[94%] -translate-x-1/2 -translate-y-1/2 object-cover [clip-path:ellipse(48.5%_48.5%_at_50%_50%)] ${imgClassName}`} />
+      <svg viewBox="0 0 400 352" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full drop-shadow-[0_10px_10px_rgba(0,0,0,.55)]">
         <defs>
           <radialGradient id={`gold-${gid}`} cx="50%" cy="42%" r="65%">
-            <stop offset="72%" stopColor="#b57f22" />
-            <stop offset="84%" stopColor="#f6d67c" />
-            <stop offset="93%" stopColor="#d9a441" />
-            <stop offset="100%" stopColor="#8a5f10" />
+            <stop offset="80%" stopColor="#a8741c" />
+            <stop offset="90%" stopColor="#e3b959" />
+            <stop offset="96%" stopColor="#c9962e" />
+            <stop offset="100%" stopColor="#7d5510" />
           </radialGradient>
         </defs>
         <path fillRule="evenodd" fill={`url(#gold-${gid})`}
-          d="M200,4 a196,172 0 1,0 .001,0 Z M200,36 a164,140 0 1,1 -.001,0 Z" />
-        <ellipse cx="200" cy="176" rx="193" ry="169" fill="none" stroke="rgba(90,55,5,.9)" strokeWidth="3" />
-        <ellipse cx="200" cy="176" rx="186" ry="162" fill="none" stroke="rgba(255,240,190,.7)" strokeWidth="1.6" />
-        <ellipse cx="200" cy="176" rx="167" ry="143" fill="none" stroke="rgba(90,55,5,.75)" strokeWidth="2.4" />
+          d="M200,4 a196,172 0 1,0 .001,0 Z M200,18 a182,158 0 1,1 -.001,0 Z" />
+        <ellipse cx="200" cy="176" rx="193.5" ry="169.5" fill="none" stroke="rgba(90,55,5,.9)" strokeWidth="2.4" />
+        <ellipse cx="200" cy="176" rx="189" ry="165" fill="none" stroke="rgba(255,240,190,.55)" strokeWidth="1.2" />
+        <ellipse cx="200" cy="176" rx="183.5" ry="159.5" fill="none" stroke="rgba(90,55,5,.8)" strokeWidth="2" />
         {diamonds.map((d, i) => (
           <g key={i} transform={`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)}) rotate(${d.r.toFixed(1)})`}>
-            <rect x="-5" y="-5" width="10" height="10" fill="rgba(90,55,5,.85)" />
-            <rect x="-2.4" y="-2.4" width="4.8" height="4.8" fill="#f6d67c" />
+            <rect x="-3" y="-3" width="6" height="6" fill="rgba(90,55,5,.8)" />
+            <rect x="-1.4" y="-1.4" width="2.8" height="2.8" fill="#e3b959" />
           </g>
         ))}
         {[
-          { x: 200, y: 330, r: 0 }, { x: 200, y: 24, r: 180 },
-          { x: 22, y: 176, r: -90 }, { x: 378, y: 176, r: 90 },
+          { x: 200, y: 341, r: 0 }, { x: 200, y: 11, r: 180 },
+          { x: 11, y: 176, r: -90 }, { x: 389, y: 176, r: 90 },
         ].map((t, i) => (
           <g key={i} transform={`translate(${t.x} ${t.y}) rotate(${t.r})`}>
-            <text textAnchor="middle" dominantBaseline="middle" fontSize="21" fontWeight="700"
-              fontFamily='"Aref Ruqaa","Cairo",serif' fill="rgba(255,244,200,.85)" y="1.6">✦ حضرموت عنتر ✦</text>
-            <text textAnchor="middle" dominantBaseline="middle" fontSize="21" fontWeight="700"
+            <text textAnchor="middle" dominantBaseline="middle" fontSize="12.5" fontWeight="700"
+              fontFamily='"Aref Ruqaa","Cairo",serif' fill="rgba(255,244,200,.8)" y="1">✦ حضرموت عنتر ✦</text>
+            <text textAnchor="middle" dominantBaseline="middle" fontSize="12.5" fontWeight="700"
               fontFamily='"Aref Ruqaa","Cairo",serif' fill="#5e3c05">✦ حضرموت عنتر ✦</text>
           </g>
         ))}
@@ -905,7 +905,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
             up to the full width, so the tray itself makes room for
             everything on it; search/buttons/total bar stay clear of it */}
         <div className="relative mx-auto mt-2 aspect-square transition-[width] duration-700 ease-out"
-          style={{ width: `min(${(100 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(620 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
+          style={{ width: `min(${(94 * Math.min(1, 0.9 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(600 * Math.min(1, 0.9 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
           <GoldenTrayFrame src={base ? trayBaseImg(base.name) : trayBaseImg("")}
             alt={base ? baseLabel(base.name) : "صينية رز"}
             className="absolute top-1/2 left-1/2 w-[99%] -translate-x-1/2 -translate-y-1/2" />

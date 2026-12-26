@@ -528,25 +528,25 @@ function buildScene(
   }
   scene.add(rollGroup);
 
-  // The named trays sit ON wide GOLDEN serving trays (صينية دهبي بإطار
-  // عريض منقوش باسم المحل): a broad flat golden flange the food picture
-  // is inset into, a rolled golden edge, almost no wall — never a plate
-  // or bowl body, and the rim is a complete unbroken circle.
+  // The named trays sit ON golden serving trays with a THIN elegant
+  // engraved rim (داير دهبي رفيع): the food fills the tray almost to
+  // the edge and is the hero; the golden band is a narrow complete
+  // circle around it — never a wide pale frame eating the food.
   const profile = [
     [0.0, 0.015], [0.6, 0.015], [0.88, 0.03], [1.08, 0.07], [1.2, 0.115],
     [1.24, 0.15], [1.2, 0.165], [1.06, 0.12], [0.9, 0.08], [0.6, 0.06], [0.0, 0.06],
   ].map(([x, y]) => new THREE.Vector2(x ?? 0, y ?? 0));
   const trayGeo = new THREE.LatheGeometry(profile, 72);
-  const rimGeo = new THREE.TorusGeometry(1.215, 0.032, 14, 80).rotateX(Math.PI / 2);
+  const rimGeo = new THREE.TorusGeometry(1.22, 0.026, 14, 80).rotateX(Math.PI / 2);
   const footGeo = new THREE.TorusGeometry(0.62, 0.024, 10, 56).rotateX(Math.PI / 2);
   // brushed gold: fine concentric streaks so the golden wall catches
   // light in bands instead of reading as a flat yellow disc
   const metalTex = canvasTexture(512, 256, (g) => {
-    g.fillStyle = "#d9a441";
+    g.fillStyle = "#c08a2d";
     g.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 900; i++) {
       const y = Math.random() * 256;
-      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,236,170,.28)" : "rgba(120,74,8,.22)";
+      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,226,150,.24)" : "rgba(105,64,6,.26)";
       g.lineWidth = Math.random() * 1.6 + 0.4;
       g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + (Math.random() - 0.5) * 3); g.stroke();
     }
@@ -569,7 +569,7 @@ function buildScene(
     geo: THREE.BufferGeometry; color: number; roughness: number; metalness: number;
     env: number; foodY: number; foodScale: number; aoY: number;
   }> = {
-    tray:      { geo: trayGeo,      color: 0xe8b558, roughness: 0.3,  metalness: 0.85, env: 1.0,  foodY: 0.17,  foodScale: 1.0,  aoY: 0.105 },
+    tray:      { geo: trayGeo,      color: 0xd9a441, roughness: 0.3,  metalness: 0.85, env: 1.0,  foodY: 0.15,  foodScale: 1.0,  aoY: 0.105 },
     plate:     { geo: plateGeo2,    color: 0xfffaf2, roughness: 0.42, metalness: 0,    env: 0.3,  foodY: 0.17, foodScale: 1,    aoY: 0.165 },
     bowl:      { geo: bowlGeo,      color: 0xf3e6d0, roughness: 0.5,  metalness: 0,    env: 0.3,  foodY: 0.36, foodScale: 0.97, aoY: 0.35 },
     clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.42, foodScale: 1.0,  aoY: 0.37 },
@@ -605,7 +605,7 @@ function buildScene(
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const r2 = (x * x + z * z) / 0.25;
-      pos.setY(i, 0.38 * Math.pow(Math.max(0, 1 - r2), 0.65));
+      pos.setY(i, 0.34 * Math.pow(Math.max(0, 1 - r2), 1.1));
     }
     trayFoodGeo.computeVertexNormals();
   }
@@ -620,61 +620,57 @@ function buildScene(
     g.fillRect(0, 0, 256, 256);
   });
   const blobGeo = new THREE.PlaneGeometry(3.15, 3.15).rotateX(-Math.PI / 2);
-  // «حضرموت عنتر» engraved on the WIDE golden frame (نقشة عريضة باسم
-  // المحل): an opaque golden annulus with an engraved diamond-pattern
-  // row and the shop name cut dark with a light relief highlight four
-  // times around; the copy at the front reads upright. The band is the
-  // tray's frame itself, complete and unbroken all the way around.
+  // «حضرموت عنتر» engraved on the THIN golden rim: a narrow deep-gold
+  // annulus (inner r 1.09 of outer 1.22) with a fine diamond row and
+  // the shop name cut dark four times around, front copy upright.
+  // Complete and unbroken, but slim — the food stays the hero.
   const nameTex = canvasTexture(1024, 1024, (g) => {
     g.clearRect(0, 0, 1024, 1024);
-    const gold = g.createRadialGradient(512, 512, 350, 512, 512, 512);
-    gold.addColorStop(0, "#b57f22");
-    gold.addColorStop(0.35, "#e9bc5c");
-    gold.addColorStop(0.62, "#f6d67c");
-    gold.addColorStop(0.85, "#d9a441");
-    gold.addColorStop(1, "#9a6a18");
+    const gold = g.createRadialGradient(512, 512, 455, 512, 512, 512);
+    gold.addColorStop(0, "#a8741c");
+    gold.addColorStop(0.45, "#e3b959");
+    gold.addColorStop(0.8, "#c9962e");
+    gold.addColorStop(1, "#7d5510");
     g.beginPath();
     g.arc(512, 512, 510, 0, Math.PI * 2);
-    g.arc(512, 512, 352, 0, Math.PI * 2, true);
+    g.arc(512, 512, 458, 0, Math.PI * 2, true);
     g.fillStyle = gold;
     g.fill();
     const ring = (r: number, style: string, width: number) => {
       g.beginPath(); g.arc(512, 512, r, 0, Math.PI * 2);
       g.strokeStyle = style; g.lineWidth = width; g.stroke();
     };
-    ring(506, "rgba(90,55,5,.9)", 6);
-    ring(492, "rgba(255,240,190,.75)", 3);
-    ring(414, "rgba(90,55,5,.65)", 4);
-    ring(366, "rgba(90,55,5,.8)", 5);
-    ring(358, "rgba(255,240,190,.6)", 3);
-    // engraved diamond pattern row between the name and the inner edge
-    for (let k = 0; k < 56; k++) {
-      const a = (k / 56) * Math.PI * 2;
-      const x = 512 + Math.cos(a) * 390, y = 512 + Math.sin(a) * 390;
+    ring(506, "rgba(90,55,5,.9)", 5);
+    ring(497, "rgba(255,240,190,.65)", 2.5);
+    ring(466, "rgba(90,55,5,.8)", 4);
+    // fine engraved diamond row along the slim band
+    for (let k = 0; k < 72; k++) {
+      const a = (k / 72) * Math.PI * 2;
+      const x = 512 + Math.cos(a) * 481, y = 512 + Math.sin(a) * 481;
       g.save(); g.translate(x, y); g.rotate(a + Math.PI / 4);
-      g.fillStyle = "rgba(90,55,5,.85)";
-      g.fillRect(-7, -7, 14, 14);
-      g.fillStyle = "#f6d67c";
-      g.fillRect(-3.5, -3.5, 7, 7);
+      g.fillStyle = "rgba(90,55,5,.8)";
+      g.fillRect(-4, -4, 8, 8);
+      g.fillStyle = "#e3b959";
+      g.fillRect(-2, -2, 4, 4);
       g.restore();
     }
-    g.font = '700 62px "Aref Ruqaa", "Cairo", serif';
+    g.font = '700 33px "Aref Ruqaa", "Cairo", serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 2 + (k * Math.PI) / 2;
-      const x = 512 + Math.cos(a) * 456, y = 512 + Math.sin(a) * 456;
+      const x = 512 + Math.cos(a) * 484, y = 512 + Math.sin(a) * 484;
       g.save();
       g.translate(x, y);
       g.rotate(a - Math.PI / 2);
       g.fillStyle = "rgba(255,244,200,.85)";
-      g.fillText("✦ حضرموت عنتر ✦", 0, 3);
+      g.fillText("✦ حضرموت عنتر ✦", 0, 2);
       g.fillStyle = "#5e3c05";
       g.fillText("✦ حضرموت عنتر ✦", 0, 0);
       g.restore();
     }
   });
-  const nameGeo = new THREE.RingGeometry(0.84, 1.22, 80).rotateX(-Math.PI / 2);
+  const nameGeo = new THREE.RingGeometry(1.08, 1.22, 80).rotateX(-Math.PI / 2);
   // a readable nameplate on the tray's front rim (the ring engraving alone
   // is too small to read at sofra size): bronze pill, gold shop name
   const plateTex = canvasTexture(640, 150, (g) => {
@@ -714,7 +710,11 @@ function buildScene(
       const img = tex.image as { width?: number; height?: number } | undefined;
       const aspect = img?.width && img?.height ? img.width / img.height : 1;
       const food = dish.spin.children.find((c) => c.name === "food");
-      if (food) food.scale.set(1.86 * dish.foodScale, 1, clamp(1.86 / aspect, 1.12, 2.3) * dish.foodScale);
+      // tray food spans almost the whole tray (visible r ~1.12 of the
+      // 1.22 rim); other dishes keep their picture size
+      const baseW = dish.vessel === "tray" ? 2.44 : 1.86;
+      if (food) food.scale.set(baseW * dish.foodScale, 1,
+        clamp(baseW / aspect, 1.12, dish.vessel === "tray" ? 3.0 : 2.3) * dish.foodScale);
     };
     const cached = texCache.get(url);
     if (cached) { apply(cached); return; }
@@ -738,11 +738,11 @@ function buildScene(
           g.save();
           g.translate(c.width / 2, c.height * 0.47);
           g.scale(1, c.height / c.width);
-          const grad = g.createRadialGradient(0, 0, c.width * 0.40, 0, 0, c.width * 0.475);
+          const grad = g.createRadialGradient(0, 0, c.width * 0.44, 0, 0, c.width * 0.472);
           grad.addColorStop(0, "rgba(0,0,0,1)");
           grad.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = grad;
-          g.beginPath(); g.arc(0, 0, c.width * 0.475, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(0, 0, c.width * 0.472, 0, Math.PI * 2); g.fill();
           g.restore();
           source = c;
         }
@@ -846,7 +846,8 @@ function buildScene(
     food.name = "food";
     food.position.y = vessel === "tray" ? spec.foodY : 0.03;
     const picScale = vessel === "tray" ? spec.foodScale : 1;
-    food.scale.set(1.86 * picScale, 1, 1.86 * picScale);
+    const picW = vessel === "tray" ? 2.44 : 1.86;
+    food.scale.set(picW * picScale, 1, picW * picScale);
     food.castShadow = true;
     food.receiveShadow = true;
     spin.add(food);
@@ -947,7 +948,7 @@ function buildScene(
   const TRAY_LAYOUT = [
     { x: -5.05, z: -3.35, R: 1.3 }, { x: -1.68, z: -3.35, R: 1.3 },
     { x: 1.68, z: -3.35, R: 1.3 }, { x: 5.05, z: -3.35, R: 1.3 },
-    { x: -3.6, z: 2.0, R: 1.5 }, { x: 0, z: 2.0, R: 1.5 }, { x: 3.6, z: 2.0, R: 1.5 },
+    { x: -3.45, z: 2.0, R: 1.44 }, { x: 0, z: 2.0, R: 1.44 }, { x: 3.45, z: 2.0, R: 1.44 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
@@ -1290,13 +1291,21 @@ function buildScene(
       d.t = clamp(d.t + dt / 1.15, 0, 1);
       const e = easeInOut(d.t);
       const halfW = want.tanHalf * want.aspect * want.dist;
-      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, 1.3, want.target.z + 1.15);
+      // Size the focused dish from the visible width so the WHOLE tray
+      // (rim included) stays inside its half of the screen — never
+      // clipped at the left edge — and lift it clear of the carpet so
+      // its lower rim never sinks into the cloth and gets cut off.
+      const radiusFactor = d.dish.vessel === "tray" ? 1.24 : 1.02;
+      const endScale = clamp((halfW * 0.44) / radiusFactor, 0.85, 1.62);
+      const endR = endScale * radiusFactor;
+      const anchorY = clamp(endR * 0.72 + 0.3, 1.3, 1.85);
+      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, anchorY, want.target.z + 0.85);
       const pos = d.startPos.clone().lerp(anchor, e);
       pos.y += Math.sin(e * Math.PI) * 1.15;
-      if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.07;
+      if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.05;
       d.dish.group.position.copy(pos);
-      d.dish.group.scale.setScalar(lerp(d.startR, 1.95, e));
-      d.dish.group.rotation.x = e * 0.92 + (d.t >= 1 && !reduced ? Math.sin(time * 0.9) * 0.03 : 0);
+      d.dish.group.scale.setScalar(lerp(d.startR, endScale, e));
+      d.dish.group.rotation.x = e * 0.8 + (d.t >= 1 && !reduced ? Math.sin(time * 0.9) * 0.03 : 0);
       d.dish.spin.rotation.y = e * Math.PI * 2 + (d.t >= 1 && !reduced ? Math.sin(time * 0.7) * 0.16 : 0);
       d.dish.dim = 1;
       if (d.dish.foodMat.map) d.dish.foodMat.color.setScalar(1);
