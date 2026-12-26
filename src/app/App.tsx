@@ -140,7 +140,7 @@ export function App() {
         img.onload = img.onerror = () => pump();
         img.src = src;
       };
-      for (let i = 0; i < 6; i++) pump();
+      for (let i = 0; i < 3; i++) pump();
     };
     // Start right away (low priority, six at a time): waiting for idle
     // meant a fast tap into a category could still catch its pictures
@@ -406,14 +406,14 @@ export function App() {
         <div aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_105%_90%_at_50%_45%,transparent_78%,rgba(5,0,2,.16)_100%)]" />
         {!activeCat && !selected && phase === "done" && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-[64px] z-[2] px-4 text-center">
+          <p className="pointer-events-none absolute inset-x-0 bottom-[134px] z-[35] px-4 text-center">
             <span className="inline-block rounded-full bg-[#1c0708]/62 px-3.5 py-1 text-[11.5px] font-black text-[#fff1cf] backdrop-blur">
-              دوس على أي صينية عشان تعرف اسمها ومكوناتها وسعرها
+              اسحب لفوق وتحت على السجادة • دوس على الصينية لاسمها ومكوناتها وسعرها
             </span>
           </p>
         )}
         {activeCat && !selected && (
-          <div className="pointer-events-none absolute inset-x-0 top-[104px] z-[2] px-4 text-center">
+          <div className="pointer-events-none absolute inset-x-0 top-[116px] z-[2] px-4 text-center">
             <h2 className="font-ruqaa text-[25px] leading-8 font-bold text-[#ffd51e] drop-shadow-[0_2px_8px_rgba(0,0,0,.95)]">
               {activeCat.name}
             </h2>

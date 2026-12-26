@@ -82,8 +82,6 @@ function carpetFieldTexture() {
       g.beginPath();
       g.moveTo(cx, cy - s / 2); g.lineTo(cx + s / 2, cy); g.lineTo(cx, cy + s / 2); g.lineTo(cx - s / 2, cy);
       g.closePath(); g.stroke();
-      g.fillStyle = "rgba(255,213,30,.12)";
-      g.beginPath(); g.arc(cx, cy, 2.2, 0, Math.PI * 2); g.fill();
     }
   });
 }
@@ -304,7 +302,7 @@ export function Scene3D(props: Props) {
     const items = props.categoryItems ?? props.trays;
     return (
       <div className="carpet-cloth absolute inset-0 overflow-y-auto px-4 pt-5 pb-6">
-        <div className="mx-auto grid max-w-3xl grid-cols-3 gap-x-3 gap-y-6">
+        <div className="mx-auto grid max-w-sm grid-cols-2 gap-x-3 gap-y-6">
           {items.map((item) => (
             <button key={item.id} type="button" disabled={!item.available}
               onClick={() => props.onSelectItem(item.id)}
@@ -319,7 +317,7 @@ export function Scene3D(props: Props) {
     );
   }
 
-  const panEnabled = mode === "category" && (props.categoryItems?.length ?? 0) > 8;
+  const panEnabled = mode === "full" || (mode === "category" && (props.categoryItems?.length ?? 0) > 6);
   return (
     <div
       ref={hostRef}
@@ -343,7 +341,7 @@ export function Scene3D(props: Props) {
         window.setTimeout(() => { suppressClickRef.current = false; }, 60);
       }}
       onPointerCancel={() => { dragRef.current = null; }}
-      onWheel={(e) => { if (panEnabled) { apiRef.current?.panBy(-e.deltaY * 0.6); setPanned(true); } }}
+      onWheel={(e) => { if (mode === "category" && panEnabled) { apiRef.current?.panBy(-e.deltaY * 0.6); setPanned(true); } }}
       onClickCapture={(e) => {
         if (suppressClickRef.current) { e.preventDefault(); e.stopPropagation(); return; }
         if (introRunning && (e.target as HTMLElement).tagName === "CANVAS") {
@@ -384,9 +382,9 @@ export function Scene3D(props: Props) {
           تخطي الافتتاحية
         </button>
       )}
-      {panEnabled && !panned && (
-        <p className="pointer-events-none absolute bottom-14 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] backdrop-blur">
-          اسحب لفوق وتحت عشان تشوف باقي الأطباق
+      {panEnabled && !panned && mode === "category" && (
+        <p className="pointer-events-none absolute bottom-[92px] left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] backdrop-blur">
+          اسحب لفوق وتحت عشان تمشي على السجادة وتشوف باقي الأصناف
         </p>
       )}
     </div>
@@ -417,7 +415,7 @@ function buildScene(
   const renderer = new THREE.WebGLRenderer({ antialias: !weak, powerPreference: "high-performance" });
   // Render at (near) native resolution: capping at 1.6 on a DPR-2.6
   // phone upscaled the whole canvas and made every tray pixelated.
-  renderer.setPixelRatio(weak || reduced ? 1 : Math.min(window.devicePixelRatio, 2.25));
+  renderer.setPixelRatio(weak || reduced ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = !weak;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -445,7 +443,7 @@ function buildScene(
   const key = new THREE.DirectionalLight(0xfff1d6, 2.05);
   key.position.set(10, 11, 6);
   key.castShadow = !weak;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1536, 1536);
   key.shadow.camera.left = -26; key.shadow.camera.right = 26;
   key.shadow.camera.top = 16; key.shadow.camera.bottom = -16;
   key.shadow.camera.near = 2; key.shadow.camera.far = 50;
@@ -521,40 +519,38 @@ function buildScene(
   carpetMats.push(skirtMat);
   const skirt = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), skirtMat);
   scene.add(skirt);
-  function layoutCarpetFrame(mode: string, aspect: number) {
-    let cx: number, lenX: number, bandZ: number, leftX: number, rightX: number;
-    // a tray opened from the full sofra keeps the full carpet behind it;
-    // only category regions use the long carpet frame
+  // The carpet is a long narrow runner (سجادة طويلة وعرضها قصير على قد
+  // الصواني): its width only just fits one big tray between the heritage
+  // bands, and its length runs far down the screen with the dark floor
+  // showing on both sides. Category dishes live on a second stretch of
+  // the same runner further along its length (centre z = 40).
+  const RUNNER_HALF_W = 2.6; // field half-width; bands sit just outside
+  const CAT_Z = 40;
+  function layoutCarpetFrame(mode: string, _aspect: number) {
     const fullFrame = mode === "full"
-      || (mode === "detail" && detail !== null && detail.startPos.x < 8);
-    if (fullFrame) {
-      const lay = sofraLayout(aspect);
-      bandZ = lay.halfD + 0.62;
-      leftX = -(lay.halfW + 0.62);
-      rightX = lay.halfW + 0.62;
-      cx = 0; lenX = rightX - leftX + 0.7;
-    } else {
-      bandZ = 6.6; leftX = 8.4; rightX = 38.6;
-      cx = (leftX + rightX) / 2; lenX = rightX - leftX + 0.7;
-    }
-    const sideLen = bandZ * 2 + 0.7;
-    carpet.position.set(cx, 0, 0);
-    carpet.scale.set(lenX, 1, sideLen);
-    fieldTex.repeat.set(lenX / 2.6, sideLen / 2.6);
-    bandFront.mesh.position.set(cx, 0.012, bandZ);
-    bandFront.mesh.scale.set(lenX, 1, 0.66);
-    bandFront.tex.repeat.set(lenX / 2.2, 1);
-    bandBack.mesh.position.set(cx, 0.012, -bandZ);
-    bandBack.mesh.scale.set(lenX, 1, 0.66);
-    bandBack.tex.repeat.set(lenX / 2.2, 1);
-    bandLeft.mesh.position.set(leftX, 0.012, 0);
-    bandLeft.mesh.scale.set(0.66, 1, sideLen);
-    bandLeft.tex.repeat.set(sideLen / 2.2, 1);
-    bandRight.mesh.position.set(rightX, 0.012, 0);
-    bandRight.mesh.scale.set(0.66, 1, sideLen);
-    bandRight.tex.repeat.set(sideLen / 2.2, 1);
-    skirt.position.set(cx, -0.08, bandZ + 0.36);
-    skirt.scale.set(lenX, 0.16, 0.12);
+      || (mode === "detail" && detail !== null && detail.startPos.z < 20);
+    const centerZ = fullFrame ? 0 : CAT_Z;
+    const halfD = fullFrame ? 15.9 : Math.max(8.5, (gridRows * 2.9) / 2 + 2.0);
+    const width = RUNNER_HALF_W * 2 + 0.66;
+    const len = halfD * 2 + 0.66;
+    const bandX = RUNNER_HALF_W + 0.33;
+    carpet.position.set(0, 0, centerZ);
+    carpet.scale.set(width, 1, len);
+    fieldTex.repeat.set(width / 2.6, len / 2.6);
+    bandFront.mesh.position.set(0, 0.012, centerZ + halfD + 0.33);
+    bandFront.mesh.scale.set(width, 1, 0.66);
+    bandFront.tex.repeat.set(width / 2.2, 1);
+    bandBack.mesh.position.set(0, 0.012, centerZ - halfD - 0.33);
+    bandBack.mesh.scale.set(width, 1, 0.66);
+    bandBack.tex.repeat.set(width / 2.2, 1);
+    bandLeft.mesh.position.set(-bandX, 0.012, centerZ);
+    bandLeft.mesh.scale.set(0.66, 1, len);
+    bandLeft.tex.repeat.set(len / 2.2, 1);
+    bandRight.mesh.position.set(bandX, 0.012, centerZ);
+    bandRight.mesh.scale.set(0.66, 1, len);
+    bandRight.tex.repeat.set(len / 2.2, 1);
+    skirt.position.set(0, -0.08, centerZ + halfD + 0.7);
+    skirt.scale.set(width, 0.16, 0.12);
   }
 
   // The opening, exactly like the reference: one huge diagonal roll
@@ -562,10 +558,8 @@ function buildScene(
   // camera at the bottom-right) travels toward the top-right corner,
   // thinning as it goes, and the carpet spreads out behind its seam
   // until it fills the frame. Then the dishes fly in and land.
-  const rollDir = new THREE.Vector3(0.7071, 0, -0.7071); // travel: toward top-right
-  const rollAxis = new THREE.Vector3(0.7071, 0, 0.7071);
   const rollGroup = new THREE.Group();
-  rollGroup.rotation.y = Math.atan2(rollAxis.x, rollAxis.z);
+  rollGroup.rotation.y = Math.PI / 2; // roll axis across the runner (x)
   const rollSpin = new THREE.Group();
   rollGroup.add(rollSpin);
   const rollSide = new THREE.Mesh(
@@ -960,37 +954,6 @@ function buildScene(
     });
   }
 
-  // spark bursts when a dish lands
-  const sparkTex = radialSprite("rgba(255,240,170,1)", "rgba(255,160,40,0)");
-  type Burst = { points: THREE.Points; vel: Float32Array; life: number };
-  const bursts: Burst[] = [];
-  function spawnSparks(pos: THREE.Vector3, R: number) {
-    if (reduced) return;
-    const n = 42;
-    const positions = new Float32Array(n * 3);
-    const vel = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-      const r = R * (0.75 + Math.random() * 0.3);
-      positions[i * 3] = pos.x + Math.cos(a) * r;
-      positions[i * 3 + 1] = 0.16;
-      positions[i * 3 + 2] = pos.z + Math.sin(a) * r;
-      vel[i * 3] = Math.cos(a) * (0.7 + Math.random() * 1.1);
-      vel[i * 3 + 1] = 1.6 + Math.random() * 1.8;
-      vel[i * 3 + 2] = Math.sin(a) * (0.7 + Math.random() * 1.1);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      map: sparkTex, size: 0.34, transparent: true, opacity: 1,
-      depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcf6e,
-    });
-    const points = new THREE.Points(geo, mat);
-    points.renderOrder = 5;
-    scene.add(points);
-    bursts.push({ points, vel, life: 0 });
-  }
-
   // steam sprites for the focused dish
   const steamTex = radialSprite("rgba(255,252,245,.85)", "rgba(255,252,245,0)");
   const steam: THREE.Sprite[] = [];
@@ -1009,75 +972,55 @@ function buildScene(
   const catDishes = new Map<number, DishObj>();
   let detail: { dish: DishObj; startPos: THREE.Vector3; startR: number; t: number; img: string } | null = null;
   let time = 0;
-  const UNROLL = 1.35;
+  const UNROLL = 1.15;
   let introDone = reduced;
   let introNotified = false;
   let lastCategoryId: number | null = null;
-  let panX = 0, panTargetX = 0, panMin = 0, panMax = 0;
-  let gridCols = 2, gridPitchX = 2.62, gridRows = 1;
+  let panZ = 0, panTargetZ = 0, panMinZ = -7, panMaxZ = 7;
+  let gridRows = 1;
+  let lastMode = "full";
   const camPos = new THREE.Vector3(0, 16, 22);
   const camTarget = new THREE.Vector3(0, 0, 2);
   let camInit = false;
   let viewW = 1, viewH = 1;
 
-  // The full sofra like the reference frame: one huge tray in the
-  // centre, eight big dishes around it, and rows of small bowls along
-  // the top and bottom edges of the carpet. Portrait phones get the
-  // same composition turned tall; wide screens get it spread across.
+  // The full sofra on the runner: one huge tray in the middle, the
+  // other big trays/feasts in single file above and below it along the
+  // carpet's length (slightly staggered, never a square grid), and
+  // pairs of small bowls flanking the runner between them. The width
+  // only just fits the trays; drag to walk along the carpet.
   type Slot = { x: number; z: number; R: number };
-  function sofraLayout(aspect: number): { slots: Slot[]; halfW: number; halfD: number } {
-    if (aspect >= 1.3) {
-      const mains: Slot[] = [
-        { x: -7.9, z: -2.0, R: 1.34 }, { x: -4.35, z: -2.1, R: 1.4 },
-        { x: 4.35, z: -2.1, R: 1.4 }, { x: 7.9, z: -2.0, R: 1.34 },
-        { x: -7.9, z: 2.2, R: 1.4 }, { x: -4.35, z: 2.3, R: 1.46 },
-        { x: 4.35, z: 2.3, R: 1.46 }, { x: 7.9, z: 2.2, R: 1.34 },
-      ];
-      const smallX = [-8.9, -5.35, -1.8, 1.8, 5.35, 8.9];
-      const small: Slot[] = [
-        ...smallX.map((x) => ({ x, z: -4.6, R: 0.74 })),
-        ...smallX.map((x) => ({ x, z: 4.55, R: 0.72 })),
-      ];
-      return { slots: [{ x: 0, z: 0.1, R: 2.1 }, ...mains, ...small], halfW: 10.4, halfD: 5.6 };
-    }
-    const sx = clamp(aspect / 0.5, 1, 1.9);
-    const sz = clamp(0.5 / Math.max(aspect, 0.3), 0.62, 1);
-    const P = (x: number, z: number, R: number): Slot => ({ x: x * sx, z: z * sz, R });
+  function sofraLayout(_aspect: number): { slots: Slot[]; halfW: number; halfD: number } {
     const mains: Slot[] = [
-      P(-2.42, -5.65, 1.16), P(2.42, -5.65, 1.16),
-      P(-2.42, -3.15, 1.24), P(2.42, -3.15, 1.24),
-      P(-2.42, 3.7, 1.24), P(2.42, 3.7, 1.24),
-      P(-2.42, 6.05, 1.18), P(2.42, 6.05, 1.18),
+      { x: 0.32, z: -4.15, R: 1.42 }, { x: -0.32, z: -7.55, R: 1.42 },
+      { x: 0.32, z: -10.95, R: 1.38 }, { x: -0.3, z: -14.2, R: 1.34 },
+      { x: -0.32, z: 4.15, R: 1.42 }, { x: 0.32, z: 7.55, R: 1.42 },
+      { x: -0.32, z: 10.95, R: 1.38 }, { x: 0.3, z: 14.2, R: 1.34 },
     ];
-    const smallX = [-3.4, -1.14, 1.14, 3.4];
-    const small: Slot[] = [
-      ...smallX.map((x) => P(x, -8.85, 0.6)),
-      ...smallX.map((x) => P(x, -7.55, 0.6)),
-      ...smallX.map((x) => P(x, 7.9, 0.62)),
-    ];
-    return { slots: [P(0, 0.5, 1.86), ...mains, ...small], halfW: 4.55 * sx, halfD: 8.7 * sz };
+    const smallZ = [-2.35, 2.35, -5.9, 5.9, -9.3, 9.3];
+    const small: Slot[] = smallZ.flatMap((z) => [
+      { x: -1.82, z, R: 0.56 }, { x: 1.82, z, R: 0.56 },
+    ]);
+    return { slots: [{ x: 0, z: 0, R: 1.92 }, ...mains, ...small], halfW: 2.6, halfD: 15.9 };
   }
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
-    // Three dishes deep on the full-height carpet, like the reference
-    // category grid; longer categories pan along the carpet instead of
-    // shrinking or clipping. Tiny name+price under each dish.
-    gridCols = 3;
-    gridPitchX = 2.78;
-    const R = count <= 3 ? 1.3 : 1.04;
-    const pitchZ = 3.95;
-    const row0X = 12.4;
-    const rows = Math.max(1, Math.ceil(count / gridCols));
+    // Two dishes across the narrow runner, rows running down its
+    // length; longer categories pan along the carpet instead of
+    // shrinking or clipping.
+    const cols = 2;
+    const pitchZ = 2.9;
+    const R = count <= 2 ? 1.28 : 1.06;
+    const rows = Math.max(1, Math.ceil(count / cols));
     gridRows = rows;
     items.forEach((item, i) => {
-      const row = Math.floor(i / gridCols);
-      const col = i % gridCols;
-      const inRow = Math.min(gridCols, count - row * gridCols);
-      // first item top-right of its block; reading runs down each column,
-      // then advances along the carpet (+x) like the reference sofra
-      const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const inRow = Math.min(cols, count - row * cols);
+      // first item top-right (RTL), then left, then down the runner
+      const x = inRow === 1 ? 0 : col === 0 ? 1.3 : -1.3;
+      const z = CAT_Z + (row - (rows - 1) / 2) * pitchZ;
       let dish = catDishes.get(item.id);
       if (!dish) {
         dish = makeDish(item, "cat", item.img, "high");
@@ -1089,9 +1032,7 @@ function buildScene(
         catDishes.set(item.id, dish);
       }
       dish.item = item;
-      // Named/family trays read bigger than single dishes in their
-      // category too (their pictures carry a transparent safety margin).
-      const dishR = /صينية|أفراد/.test(item.name) ? R * 1.2 : R;
+      const dishR = /صينية|أفراد/.test(item.name) ? R * 1.24 : R;
       dish.R = dishR;
       dish.basePos.set(x, 0, z);
       dish.group.scale.setScalar(dishR);
@@ -1099,13 +1040,14 @@ function buildScene(
     for (const [id, dish] of [...catDishes]) {
       if (!items.some((i) => i.id === id)) { disposeDish(dish); catDishes.delete(id); }
     }
-    const lastRowX = row0X + (rows - 1) * gridPitchX;
-    const centerX = row0X + ((rows - 1) / 2) * gridPitchX;
-    panMin = rows <= 3 ? centerX : row0X + gridPitchX;
-    panMax = rows <= 3 ? centerX : Math.max(panMin, lastRowX - gridPitchX);
-    panTargetX = clamp(panTargetX, panMin, panMax);
-    if (lastCategoryId !== propsRef.current.categoryId) panTargetX = panMin;
-    panX = clamp(panX, panMin - 4, panMax + 4);
+    const range = Math.max(0, (rows * pitchZ) / 2 - 5.6);
+    panMinZ = CAT_Z - range;
+    panMaxZ = CAT_Z + range;
+    if (lastCategoryId !== propsRef.current.categoryId) {
+      panTargetZ = panMinZ;
+      panZ = panMinZ;
+    }
+    panTargetZ = clamp(panTargetZ, panMinZ, panMaxZ);
   }
 
   function sync() {
@@ -1121,10 +1063,10 @@ function buildScene(
         // centre tray lands first, then the big dishes around it, then
         // the small bowls — the reference fly-in order
         dish.flyAt = reduced ? -1
-          : item.size === "center" ? UNROLL * 0.78
-          : item.size === "main" ? UNROLL * 0.85 + (i - 1) * 0.07
-          : UNROLL * 1.12 + (i - 9) * 0.045;
-        dish.flyDur = 0.8;
+          : item.size === "center" ? UNROLL * 0.42
+          : item.size === "main" ? UNROLL * 0.5 + (i - 1) * 0.05
+          : UNROLL * 0.72 + (i - 9) * 0.035;
+        dish.flyDur = 0.65;
         trays.set(item.id, dish);
       }
       dish.item = item;
@@ -1165,6 +1107,11 @@ function buildScene(
     }
     // dim targets: the rest of the sofra dims behind category / detail
     const mode = sel ? "detail" : p.categoryItems ? "category" : "full";
+    if (mode === "full") { panMinZ = -7.5; panMaxZ = 7.5; }
+    if (mode !== lastMode) {
+      if (mode === "full") { panTargetZ = 0; panZ = 0; }
+      lastMode = mode;
+    }
     for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.16 : 0.04;
     for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.04 : 1;
   }
@@ -1193,31 +1140,27 @@ function buildScene(
       Math.max(width / 2 / (tanHalf * aspect), halfH / tanHalf);
     let target: THREE.Vector3, dist: number, elevDeg: number;
     if (p.selected && detail) {
-      const srcX = detail.startPos.x < 8 ? 0 : clamp(detail.startPos.x, -6, 20);
-      target = new THREE.Vector3(srcX, 0.55, -0.4);
+      const srcZ = detail.startPos.z < 20 ? -0.4 : CAT_Z - 0.4;
+      target = new THREE.Vector3(0, 0.55, srcZ);
       dist = fit(9.4, portrait ? 5.4 : 4.4);
       elevDeg = 52;
     } else if (p.categoryItems) {
-      target = new THREE.Vector3(panX, 0, 0);
-      const visibleCols = Math.min(gridRows, 3);
-      const fitW = (visibleCols - 1) * gridPitchX + 3.4;
-      dist = fit(Math.max(fitW, portrait ? 9.4 : 11.5), portrait ? 6.6 : 5.4);
-      elevDeg = 54;
+      target = new THREE.Vector3(0, 0, panZ);
+      dist = fit(8.3, portrait ? 6.4 : 5.2);
+      elevDeg = 58;
     } else {
-      // the carpet fills the frame, camera high like the reference so
-      // the dishes read round on the cloth
-      const lay = sofraLayout(aspect);
-      target = new THREE.Vector3(0, 0, portrait ? -1.2 : -0.25);
-      dist = fit(2 * lay.halfW + 1.1, lay.halfD + (portrait ? 2.85 : 1.45));
-      elevDeg = 57;
+      // The narrow runner fills most of the width with dark floor on
+      // both sides; its length runs off the top and bottom of the
+      // screen and the visitor drags to walk along it.
+      target = new THREE.Vector3(0, 0, panZ);
+      dist = fit(8.3, portrait ? 6.6 : 5.4);
+      elevDeg = 60;
       if (!introDone) {
-        // start low and close on the roll, then rise and pull back as
-        // the carpet spreads and the dishes fly in
-        const t = easeInOut(clamp(time / (UNROLL + 0.9), 0, 1));
-        const introTarget = new THREE.Vector3(-2.4, 0.9, 2.4);
+        const t = easeInOut(clamp(time / (UNROLL + 0.7), 0, 1));
+        const introTarget = new THREE.Vector3(0, 0.6, -5.5);
         target.lerpVectors(introTarget, target, t);
-        dist = lerp(dist * 0.58, dist, t);
-        elevDeg = lerp(38, elevDeg, t);
+        dist = lerp(dist * 0.72, dist, t);
+        elevDeg = lerp(44, elevDeg, t);
       }
     }
     const elev = THREE.MathUtils.degToRad(elevDeg);
@@ -1253,10 +1196,7 @@ function buildScene(
         dish.spin.rotation.y = (1 - e) * 2.6;
         dish.group.rotation.x = (1 - p) * 0.45;
       } else {
-        if (!dish.landed) {
-          dish.landed = true;
-          spawnSparks(dish.basePos, dish.R);
-        }
+        dish.landed = true;
         const k = reduced ? 1 : 1 - Math.exp(-dt * 5);
         dish.group.position.lerp(dish.basePos, k);
         dish.spin.rotation.y *= Math.exp(-dt * 6);
@@ -1341,10 +1281,16 @@ function buildScene(
     // offscreen uses the unclamped centre, so dishes panned out of view
     // hide their plates instead of piling them up on the screen edge
     const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || topY < -160 || topY > viewH + 70;
-    el.style.height = `${h.toFixed(0)}px`;
-    el.style.transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${topY.toFixed(1)}px)`;
-    el.style.opacity = offscreen ? "0" : fade.toFixed(2);
-    el.style.pointerEvents = !offscreen && fade > 0.6 && dish.item.available ? "auto" : "none";
+    const transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${topY.toFixed(1)}px)`;
+    if (el.dataset.t !== transform) {
+      el.dataset.t = transform;
+      el.style.height = `${h.toFixed(0)}px`;
+      el.style.transform = transform;
+    }
+    const opacity = offscreen ? "0" : fade.toFixed(2);
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    const pointer = !offscreen && fade > 0.6 && dish.item.available ? "auto" : "none";
+    if (el.style.pointerEvents !== pointer) el.style.pointerEvents = pointer;
   }
 
   let raf = 0;
@@ -1373,21 +1319,19 @@ function buildScene(
     const p = propsRef.current;
     const mode = p.selected ? "detail" : p.categoryItems ? "category" : "full";
 
-    // intro: the huge diagonal roll travels to the top-right corner,
-    // thinning, cloth spreading behind its seam to fill the frame
+    // intro: the roll travels down the runner's length, thinning,
+    // cloth spreading behind its seam until the carpet is laid
     if (!introDone) {
       const t = clamp(time / UNROLL, 0, 1);
       const e = easeInOut(t);
       const lay = sofraLayout(viewW / Math.max(1, viewH));
-      const diag = Math.hypot(lay.halfW, lay.halfD) + 1.6;
-      const seamD = lerp(-diag, diag + 2.2, e);
-      const radius = lerp(3.7, 1.25, e);
-      rollGroup.position.copy(rollDir).multiplyScalar(seamD + radius * 0.55);
-      rollGroup.position.y = radius * 0.92;
-      rollSpin.scale.set(radius, radius, 1);
-      rollSpin.rotation.z = -(e * (diag * 2 + 2.2)) / Math.max(1.1, radius) * 0.85;
-      clipPlane.normal.copy(rollDir).negate();
-      clipPlane.constant = seamD - 0.25;
+      const seamZ = lerp(-lay.halfD - 1.5, lay.halfD + 2.0, e);
+      const radius = lerp(2.5, 1.05, e);
+      rollGroup.position.set(0, radius * 0.92, seamZ + radius * 0.55);
+      rollSpin.scale.set(radius, radius, (RUNNER_HALF_W * 2 + 1.0) / 31);
+      rollSpin.rotation.z = (e * (lay.halfD * 2 + 3.5)) / Math.max(1.0, radius) * 0.85;
+      clipPlane.normal.set(0, 0, -1);
+      clipPlane.constant = seamZ - 0.2;
       if (t >= 1) {
         rollGroup.visible = false;
         clipPlane.constant = 1000;
@@ -1395,7 +1339,7 @@ function buildScene(
       }
     }
     if (introDone && !introNotified) {
-      const lastFly = UNROLL * 1.12 + 11 * 0.045 + 0.8;
+      const lastFly = UNROLL * 0.72 + 11 * 0.035 + 0.65;
       if (reduced || time >= lastFly || mode !== "full") {
         introNotified = true;
         hooks.onIntroDone();
@@ -1403,7 +1347,7 @@ function buildScene(
     }
 
     // pan smoothing
-    panX += (panTargetX - panX) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
+    panZ += (panTargetZ - panZ) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
 
     // camera
     const want = desiredCamera();
@@ -1417,6 +1361,19 @@ function buildScene(
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
     glow.position.set(camTarget.x, 6.5, camTarget.z + 1);
+
+    // Settled scene: nothing moving, nothing new to draw — skip the
+    // per-dish updates and the render entirely (no idle lag/battery).
+    if (introDone && mode !== "detail" && !needsRender
+      && Math.abs(panTargetZ - panZ) <= 0.01
+      && camPos.distanceTo(want.pos) <= 0.015
+      && camTarget.distanceTo(want.target) <= 0.015
+      && [...trays.values(), ...catDishes.values()].every((d) =>
+        time >= d.flyAt + d.flyDur
+        && Math.abs(d.dim - d.dimTarget) <= 0.01
+        && d.group.position.distanceTo(d.basePos) <= 0.02)) {
+      return;
+    }
 
     layoutCarpetFrame(mode, want.aspect);
     const layNow = sofraLayout(want.aspect);
@@ -1487,36 +1444,12 @@ function buildScene(
       for (const sp of steam) sp.visible = false;
     }
 
-    // sparks
-    const sparkDt = Math.min(dt, 0.05);
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i];
-      if (!b) continue;
-      b.life += sparkDt;
-      const attr = b.points.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const arr = attr.array as Float32Array;
-      for (let j = 0; j < arr.length; j += 3) {
-        b.vel[j + 1] = (b.vel[j + 1] ?? 0) - 5.2 * sparkDt;
-        arr[j] = (arr[j] ?? 0) + (b.vel[j] ?? 0) * sparkDt;
-        arr[j + 1] = Math.max(0.05, (arr[j + 1] ?? 0) + (b.vel[j + 1] ?? 0) * sparkDt);
-        arr[j + 2] = (arr[j + 2] ?? 0) + (b.vel[j + 2] ?? 0) * sparkDt;
-      }
-      attr.needsUpdate = true;
-      (b.points.material as THREE.PointsMaterial).opacity = clamp(1 - b.life / 0.75, 0, 1);
-      if (b.life > 0.8) {
-        scene.remove(b.points);
-        b.points.geometry.dispose();
-        (b.points.material as THREE.Material).dispose();
-        bursts.splice(i, 1);
-      }
-    }
-
     const camMoving = camPos.distanceTo(want.pos) > 0.015 || camTarget.distanceTo(want.target) > 0.015;
     const dishesMoving = [...trays.values(), ...catDishes.values()].some((d) =>
       (time - d.flyAt) / d.flyDur < 1 || Math.abs(d.dim - d.dimTarget) > 0.01
       || d.group.position.distanceTo(d.basePos) > 0.02);
-    if (needsRender || !introDone || mode === "detail" || bursts.length > 0
-      || camMoving || dishesMoving || Math.abs(panTargetX - panX) > 0.01) {
+    if (needsRender || !introDone || mode === "detail"
+      || camMoving || dishesMoving || Math.abs(panTargetZ - panZ) > 0.01) {
       renderer.render(scene, camera);
       needsRender = false;
     }
@@ -1527,7 +1460,7 @@ function buildScene(
     sync,
     skipIntro,
     panBy(dyPx: number) {
-      panTargetX = clamp(panTargetX - dyPx * 0.02, panMin, panMax);
+      panTargetZ = clamp(panTargetZ - dyPx * 0.022, panMinZ, panMaxZ);
       needsRender = true;
     },
     dispose() {
