@@ -29,13 +29,13 @@ const result = await Bun.build({
   outdir,
   target: "browser",
   minify: true,
-  publicPath: "/assets/",
+  publicPath: "/",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
   naming: {
-    asset: "[name]-[hash].[ext]",
-    chunk: "[name]-[hash].[ext]",
+    asset: "assets/[name]-[hash].[ext]",
+    chunk: "assets/[name]-[hash].[ext]",
     entry: "[name].[ext]",
   },
   plugins: [aliasPlugin, tailwindPlugin],
