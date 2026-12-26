@@ -311,8 +311,7 @@ export function Scene3D(props: Props) {
               aria-label={`${item.name} — ${num(item.price)} ج.م`}
               className="flex min-w-0 flex-col items-center">
               <img src={item.img} alt="" loading="lazy" decoding="async" className="dish-cutout aspect-square w-full object-contain" />
-              <span className="mt-1 text-[12px] leading-4 font-extrabold text-balance text-[#ffd51e]">{item.name}</span>
-              <span className="text-[15px] font-black text-[#fffaf0]">{num(item.price)} <span className="text-[10px] font-extrabold text-[#ffd51e]">ج.م</span></span>
+              {!item.available && <span className="mt-1 rounded-full bg-[#1c0708]/72 px-2.5 py-0.5 text-[11px] font-black text-[#ffd51e]">غير متوفر</span>}
             </button>
           ))}
         </div>
@@ -364,25 +363,17 @@ export function Scene3D(props: Props) {
           onPointerDown={() => props.onPrefetchItem?.(item.id)}
           onClick={() => props.onSelectItem(item.id)}
           aria-label={`${item.name} — ${num(item.price)} ج.م${item.available ? " — دوس للتفاصيل" : " — غير متوفر حاليًا"}`}
-          className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
+          className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end rounded-full will-change-transform focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
           style={{ opacity: 0, pointerEvents: "none" }}
         >
-          <span className="block w-full px-0.5 [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_2px_10px_rgba(0,0,0,.8)]">
-            <span
-              className={`block w-full text-center font-extrabold text-balance break-words text-[#ffd51e] ${
-                item.size === "center" ? "text-[13px] leading-[15px] sm:text-[17px] sm:leading-[20px]"
-                : item.size === "small" ? "text-[9.5px] leading-[11px] sm:text-[11px] sm:leading-[13px]"
-                : kind === "tray" ? "text-[11px] leading-[13px] sm:text-[14px] sm:leading-[17px]"
-                  : "text-[10.5px] leading-[12.5px] sm:text-[12.5px] sm:leading-[15px]"}`}
-            >
-              {item.name}
-            </span>
-            <span className={`block text-center font-black text-[#fffaf0] ${
-              item.size === "center" ? "text-[16px] leading-[18px] sm:text-[21px] sm:leading-[24px]"
-              : item.size === "small" ? "text-[11.5px] leading-[13px] sm:text-[13px] sm:leading-[15px]"
-              : kind === "tray" ? "text-[13.5px] leading-[16px] sm:text-[17px] sm:leading-[20px]" : "text-[13.5px] leading-[16px]"}`}>
-              {item.available ? <>{num(item.price)} <span className="text-[9px] font-extrabold text-[#ffd51e] sm:text-[10.5px]">ج.م</span></> : "غير متوفر"}
-            </span>
+          {/* No name/price on the carpet: details appear only when the
+              dish/tray is tapped. The button is just the tap target over
+              the dish (aria-label still names it for screen readers);
+              only an unavailable dish keeps a small badge. */}
+          <span className="block w-full px-0.5 text-center">
+            {!item.available && (
+              <span className="inline-block rounded-full bg-[#1c0708]/72 px-2.5 py-0.5 text-[11px] font-black text-[#ffd51e] backdrop-blur">غير متوفر</span>
+            )}
           </span>
         </button>
       ))}
@@ -1334,7 +1325,7 @@ function buildScene(
     el.style.width = `${widthPx.toFixed(0)}px`;
     const widthKey = widthPx.toFixed(0);
     let labelH = Number(el.dataset.h ?? 0);
-    if (el.dataset.w !== widthKey || !labelH) {
+    if (el.dataset.w !== widthKey || el.dataset.h === undefined) {
       const card = el.firstElementChild as HTMLElement | null;
       labelH = card ? card.offsetHeight : 44;
       el.dataset.w = widthKey;

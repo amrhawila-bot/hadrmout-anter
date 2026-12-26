@@ -248,8 +248,12 @@ export function App() {
   const zoomed = Boolean(activeCat || selected);
   const searchNeedle = topQuery.trim();
   const inCategorySearch = Boolean(activeCat && !selected);
-  const searchResults = searchNeedle && !inCategorySearch
-    ? data.items.filter((i) => i.name.includes(searchNeedle) || i.description.includes(searchNeedle)).slice(0, 12)
+  // Search always lists the matching items WITH their price (inside a
+  // category it lists that category's matches), so a searched item is
+  // known by name and price before it is even opened.
+  const searchResults = searchNeedle
+    ? data.items.filter((i) => (!inCategorySearch || i.categoryId === activeCat?.id)
+        && (i.name.includes(searchNeedle) || i.description.includes(searchNeedle))).slice(0, 12)
     : [];
   // Only the seven named trays sit on a metal tray; every other dish is
   // served in the vessel that suits it (rice plate, fatta bowl, clay
@@ -345,7 +349,7 @@ export function App() {
               امسح
             </button>
           )}
-          {searchNeedle && !inCategorySearch && (
+          {searchNeedle && (
             <div className="absolute inset-x-0 top-[48px] z-50 max-h-[52dvh] overflow-y-auto rounded-3xl border border-[var(--gold)]/50 bg-[#1c0708]/97 p-2 shadow-2xl backdrop-blur">
               {searchResults.length === 0 ? (
                 <p role="status" className="px-3 py-5 text-center text-[15px] font-extrabold text-[#fff1cf]">
@@ -401,11 +405,21 @@ export function App() {
         />
         <div aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_105%_90%_at_50%_45%,transparent_78%,rgba(5,0,2,.16)_100%)]" />
+        {!activeCat && !selected && phase === "done" && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-[64px] z-[2] px-4 text-center">
+            <span className="inline-block rounded-full bg-[#1c0708]/62 px-3.5 py-1 text-[11.5px] font-black text-[#fff1cf] backdrop-blur">
+              دوس على أي صينية عشان تعرف اسمها ومكوناتها وسعرها
+            </span>
+          </p>
+        )}
         {activeCat && !selected && (
           <div className="pointer-events-none absolute inset-x-0 top-[104px] z-[2] px-4 text-center">
             <h2 className="font-ruqaa text-[25px] leading-8 font-bold text-[#ffd51e] drop-shadow-[0_2px_8px_rgba(0,0,0,.95)]">
               {activeCat.name}
             </h2>
+            <p className="text-[11.5px] font-bold text-[#fff1cf] [text-shadow:0_1px_4px_rgba(0,0,0,.95)]">
+              دوس على أي طبق عشان تعرف اسمه ومكوناته وسعره
+            </p>
             {(activeCat.slug === "chicken" || activeCat.slug === "mixes") && (
               <p className="text-[11px] font-bold text-[#fff1cf] [text-shadow:0_1px_4px_rgba(0,0,0,.95)]">
                 يُضاف مع الصدر 5 جنيه
@@ -450,9 +464,7 @@ export function App() {
           backLabel={data.categories.find((c) => c.id === selected.categoryId)?.slug === "trays" ? "صواني عنتر" : "أطباق القسم"}
           onClose={goFull}
           onBackToCategory={() => setSelectedId(null)}
-          siblings={data.items.filter((i) => i.categoryId === selected.categoryId)}
           categoryName={data.categories.find((c) => c.id === selected.categoryId)?.name ?? ""}
-          onSelectSibling={(item) => goItem(item)}
           onAddToTray={(extra) => { addToTray(extra, true); setSelectedId(null); }}
         />
       )}
@@ -531,10 +543,10 @@ function CatButton({ label, active, onClick, onPrefetch }: { label: string; acti
   );
 }
 
-function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, siblings, categoryName, onSelectSibling, onClose, onBackToCategory, onAddToTray }: {
+function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, categoryName, onClose, onBackToCategory, onAddToTray }: {
   item: Item; categories: Menu["categories"]; imgSrc: string; showImg: boolean; onVariantImg: (src: string) => void;
   chestApplies: boolean; backLabel: string;
-  siblings: Item[]; categoryName: string; onSelectSibling: (item: Item) => void;
+  categoryName: string;
   onClose: () => void; onBackToCategory: () => void;
   onAddToTray: (extra: TrayCustom) => void;
 }) {
@@ -659,24 +671,6 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
               السفرة كاملة
             </button>
           </div>
-          {siblings.length > 1 && (
-            <div className="mt-5">
-              <h3 className="text-[15px] font-extrabold text-[#fff1cf] [text-shadow:0_1px_6px_rgba(0,0,0,.95)]">أحجام وأصناف من نفس القسم</h3>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {siblings.map((sib) => (
-                  <button key={sib.id} type="button" disabled={!sib.available}
-                    onClick={() => onSelectSibling(sib)} aria-pressed={sib.id === item.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right shadow disabled:opacity-45 ${
-                      sib.id === item.id ? "bg-[#fff6e6] text-[#351114]" : "bg-[#1c0708]/72 text-[#fff6e6] backdrop-blur"}`}>
-                    <span className="min-w-0 text-[13px] leading-5 font-extrabold text-balance">{sib.name}</span>
-                    <span className={`shrink-0 text-[14px] font-black ${sib.id === item.id ? "text-[#b51222]" : "text-[#ffd51e]"}`}>
-                      {sib.available ? num(minPrice(sib)) : "غير متوفر"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
     </div>
