@@ -1,1 +1,1 @@
-{"buildCommand":"npm run build","framework":null,"installCommand":"npm install","outputDirectory":"dist","rewrites":[{"destination":"/index.html","source":"/(.*)"}]}
+{"buildCommand":"npm run build","framework":null,"installCommand":"npm install","outputDirectory":"dist","rewrites":[{"source":"/:file([^/]+\\.(?:webp|png|jpg|jpeg|svg))","destination":"/assets/:file"},{"source":"/(.*)","destination":"/index.html"}]}
