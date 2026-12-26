@@ -34,7 +34,7 @@ const result = await Bun.build({
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
   naming: {
-    asset: "assets/[name]-[hash].[ext]",
+    asset: "[name]-[hash].[ext]",
     chunk: "assets/[name]-[hash].[ext]",
     entry: "[name].[ext]",
   },
