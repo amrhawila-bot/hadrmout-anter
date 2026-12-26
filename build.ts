@@ -35,7 +35,7 @@ const result = await Bun.build({
   },
   naming: {
     asset: "[name]-[hash].[ext]",
-    chunk: "assets/[name]-[hash].[ext]",
+    chunk: "[name]-[hash].[ext]",
     entry: "[name].[ext]",
   },
   plugins: [aliasPlugin, tailwindPlugin],
