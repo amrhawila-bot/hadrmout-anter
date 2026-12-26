@@ -36,6 +36,7 @@ type Props = {
   reduced: boolean;
   skipSignal: number;
   onSelectItem: (id: number) => void;
+  onPrefetchItem?: (id: number) => void;
   onIntroDone: () => void;
   onFallback: () => void;
 };
@@ -327,6 +328,7 @@ export function Scene3D(props: Props) {
           }}
           type="button"
           disabled={!item.available}
+          onPointerDown={() => props.onPrefetchItem?.(item.id)}
           onClick={() => props.onSelectItem(item.id)}
           aria-label={`${item.name} — ${num(item.price)} ج.م${item.available ? " — دوس للتفاصيل" : " — غير متوفر حاليًا"}`}
           className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
@@ -945,21 +947,24 @@ function buildScene(
 
   // rows spread deeper apart so, at the tilted camera angle, the back
   // row's names clear both their own tray and the front row's rims
+  // Back row nearly as big as the front (perspective already shrinks
+  // it), both rows well inside the carpet bands so no tray or name
+  // plate is ever clipped by an edge.
   const TRAY_LAYOUT = [
-    { x: -5.05, z: -3.2, R: 1.42 }, { x: -1.68, z: -3.2, R: 1.42 },
-    { x: 1.68, z: -3.2, R: 1.42 }, { x: 5.05, z: -3.2, R: 1.42 },
-    { x: -3.45, z: 2.1, R: 1.58 }, { x: 0, z: 2.1, R: 1.58 }, { x: 3.45, z: 2.1, R: 1.58 },
+    { x: -5.5, z: -3.3, R: 1.52 }, { x: -1.83, z: -3.3, R: 1.52 },
+    { x: 1.83, z: -3.3, R: 1.52 }, { x: 5.5, z: -3.3, R: 1.52 },
+    { x: -3.7, z: 1.35, R: 1.62 }, { x: 0, z: 1.35, R: 1.62 }, { x: 3.7, z: 1.35, R: 1.62 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
     gridCols = count <= 2 ? 2 : 3;
-    gridPitchX = 3.2;
+    gridPitchX = 2.9;
     // Deep row pitch + smaller dishes: the gap under every dish must hold
     // its full wrapped name (long mixes wrap to three lines) and its price
     // plate clear of the dish below — no overlap, no clipped prices.
-    const R = gridCols === 2 ? 1.25 : 0.9;
-    const pitchZ = gridCols === 2 ? 4.4 : 4.05;
+    const R = gridCols === 2 ? 1.3 : 1.03;
+    const pitchZ = gridCols === 2 ? 4.6 : 3.3;
     const row0X = 11.8;
     const rows = Math.max(1, Math.ceil(count / gridCols));
     items.forEach((item, i) => {
@@ -969,10 +974,10 @@ function buildScene(
       // first item top-right of its block; reading runs down each column,
       // then advances along the carpet (+x) like the reference sofra
       const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ - 0.2; // shifted back so front labels stay on the carpet
+      const z = (col - (inRow - 1) / 2) * pitchZ - 0.7; // shifted back so front labels stay on the carpet
       let dish = catDishes.get(item.id);
       if (!dish) {
-        dish = makeDish(item, "cat", item.img, i < 12 ? "high" : "low");
+        dish = makeDish(item, "cat", item.img, "high");
         dish.flyAt = reduced ? -1 : time + Math.min(i, 22) * 0.045;
         dish.flyDur = 0.8;
         dish.group.position.set(x, 6, z);
@@ -1080,8 +1085,8 @@ function buildScene(
       elevDeg = 50;
     } else if (p.categoryItems) {
       target = new THREE.Vector3(panX, 0, 0.35);
-      dist = fit(9.6, portrait ? 4.7 : 4.5);
-      elevDeg = portrait ? 55 : 50;
+      dist = fit(9.6, portrait ? 4.5 : 4.35);
+      elevDeg = portrait ? 52 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
       // on wide screens the trays spread along the strip (see frame())
@@ -1184,16 +1189,24 @@ function buildScene(
     // touch; its height is estimated from the wrapped line count so the
     // plate sits fully in the gap under the dish, never over the next.
     const wide = viewW > 700;
+    // Plate width follows the dish's own projected diameter, so the
+    // back row's plates are narrower than the front row's and no two
+    // neighbouring plates ever touch or overlap.
+    const diamPx = Math.abs(edge.x - center.x) * 2;
     const widthPx = clamp(
-      Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.3 : 1.62),
-      64, dish.kind === "tray" ? (wide ? 190 : 98) : (wide ? 150 : 88));
+      diamPx * (dish.kind === "tray" ? 1.12 : 0.98),
+      64, dish.kind === "tray" ? (wide ? 190 : 112) : (wide ? 150 : 92));
     const dishH = Math.abs(front.y - back.y);
     const nameFont = dish.kind === "tray" ? (wide ? 15 : 10.5) : (wide ? 12.5 : 10.5);
     const lines = clamp(Math.ceil((dish.item.name.length * nameFont * 0.55) / Math.max(40, widthPx - 14)), 1, 5);
     const labelH = lines * nameFont * 1.2 + (dish.kind === "tray" && wide ? 22 : 16) + 5;
     const h = dishH + labelH;
     const cx = clamp(center.x, widthPx / 2 + 2, Math.max(widthPx / 2 + 2, viewW - widthPx / 2 - 2));
-    const cy = center.y + labelH / 2 + dishH * 0.16;
+    // Plate top sits just under the dish's front edge (separate card,
+    // not burying the food), and the whole plate stays inside the
+    // scene — never clipped by the carpet band or the strip below.
+    const cy = clamp(center.y + labelH / 2 + dishH * 0.24,
+      labelH / 2 + 4, Math.max(labelH / 2 + 4, viewH - labelH / 2 - 6));
     // offscreen uses the unclamped centre, so dishes panned out of view
     // hide their plates instead of piling them up on the screen edge
     const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || cy < -70 || cy > viewH + 70;
@@ -1296,14 +1309,15 @@ function buildScene(
       // clipped at the left edge — and lift it clear of the carpet so
       // its lower rim never sinks into the cloth and gets cut off.
       const radiusFactor = d.dish.vessel === "tray" ? 1.24 : 1.02;
-      // non-tray pictures are narrower than a tray, so they scale up
-      // further to fill their half of the screen just as fully
-      const endScale = d.dish.vessel === "tray"
-        ? clamp((halfW * 0.44) / radiusFactor, 0.85, 1.62)
-        : clamp((halfW * 0.5) / radiusFactor, 0.85, 1.95);
+      // The dish floats toward the camera, so perspective magnifies it
+      // beyond the target-plane half-width: size it from a third of
+      // the half-width and centre it just past the quarter mark, so
+      // anchor + radius stays inside the magnified frustum and the
+      // whole tray (rim included) clears the left edge.
+      const endScale = clamp((halfW * 0.36) / radiusFactor, 0.8, 1.55);
       const endR = endScale * radiusFactor;
-      const anchorY = clamp(endR * 0.72 + 0.3, 1.3, 1.85);
-      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, anchorY, want.target.z + 0.85);
+      const anchorY = clamp(endR * 0.72 + 0.3, 1.25, 1.85);
+      const anchor = new THREE.Vector3(want.target.x - halfW * 0.52, anchorY, want.target.z + 0.85);
       const pos = d.startPos.clone().lerp(anchor, e);
       pos.y += Math.sin(e * Math.PI) * 1.15;
       if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.05;

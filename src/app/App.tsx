@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaTopScrim, setFailureNoticeText } from "@hatch/space-sdk/client";
 import { api, type ApiResponse } from "./api";
 
 import { Admin } from "./Admin";
 import { Scene3D, type SceneItem, type VesselKind } from "./Scene3D";
-import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind, TRAY_PRELOAD_IMGS, ALL_PRELOAD_IMGS } from "./dishes";
+import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind, TRAY_PRELOAD_IMGS, IDLE_PRELOAD_IMGS } from "./dishes";
 
 setFailureNoticeText((_error, message) => `حصلت مشكلة: ${message}`);
 
@@ -16,6 +16,17 @@ type Category = Menu["categories"][number];
 const fmt = (n: number) => `${n.toLocaleString("ar-EG-u-nu-latn")} ج.م`;
 const num = (n: number) => n.toLocaleString("ar-EG-u-nu-latn");
 const minPrice = (i: Item) => Math.min(...i.sizes.map((s) => s.price));
+// High-priority picture prefetch, deduped: touching a category or a
+// dish starts its pictures downloading before the tap even lands.
+const prefetchedImgs = new Set<string>();
+function prefetchImg(src: string) {
+  if (!src || prefetchedImgs.has(src)) return;
+  prefetchedImgs.add(src);
+  const img = new Image();
+  img.fetchPriority = "high";
+  img.decoding = "async";
+  img.src = src;
+}
 // Rice-tray bases are named with their price («صينية رز بـ250 جنيه»); the
 // price is shown beside the name anyway, so display the name without it.
 const baseLabel = (name: string) => name.replace(/\s*بـ?\s*\d+\s*جنيه\s*$/, "").trim() || name;
@@ -70,41 +81,50 @@ export function App() {
   const reduced = useMemo(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
-  // Start the seven tray pictures downloading immediately, in parallel
-  // with the menu request, at high priority.
+  // The seven tray pictures download immediately at high priority, in
+  // parallel with the menu request. After that the connection stays
+  // clear for whatever the visitor actually opens: a category's
+  // pictures prefetch at high priority the moment its button is
+  // touched, and only the builder bases/pieces + family trays trickle
+  // in at low priority when the browser is idle. (Flooding the
+  // connection with all ~180 pictures is what made on-screen pictures
+  // wait and "disappear" while loading.)
   useEffect(() => {
-    for (const src of TRAY_PRELOAD_IMGS) {
-      const img = new Image();
-      img.fetchPriority = "high";
-      img.decoding = "async";
-      img.src = src;
-    }
-    // Then every other dish/piece picture, in small low-priority batches
-    // after the intro, so categories and dish details open instantly
-    // from cache instead of showing missing pictures while they load.
-    // Skipped on data-saver / 2G connections.
+    for (const src of TRAY_PRELOAD_IMGS) prefetchImg(src);
     const conn = (navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
     }).connection;
     if (conn?.saveData || /2g/.test(conn?.effectiveType ?? "")) return;
     let cancelled = false;
-    const queue = ALL_PRELOAD_IMGS.filter((src) => !TRAY_PRELOAD_IMGS.includes(src));
-    const timer = window.setTimeout(() => {
+    const queue = IDLE_PRELOAD_IMGS.filter((src) => !prefetchedImgs.has(src));
+    const start = () => {
       let next = 0;
       const pump = () => {
         if (cancelled || next >= queue.length) return;
         const src = queue[next++];
         if (!src) return;
+        prefetchedImgs.add(src);
         const img = new Image();
         img.fetchPriority = "low";
         img.decoding = "async";
         img.onload = img.onerror = () => pump();
         img.src = src;
-        void img.decode().catch(() => undefined);
       };
-      for (let i = 0; i < 4; i++) pump();
-    }, 1200);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+      for (let i = 0; i < 3; i++) pump();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (h: number) => void;
+    };
+    let idleHandle: number | undefined;
+    let timer: number | undefined;
+    if (w.requestIdleCallback) idleHandle = w.requestIdleCallback(start, { timeout: 4000 });
+    else timer = window.setTimeout(start, 2500);
+    return () => {
+      cancelled = true;
+      if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -134,6 +154,19 @@ export function App() {
   function goItem(item: Item) {
     setPhase("done"); setSkipSignal((n) => n + 1); setDetailImg(null); setActiveCatId(item.categoryId); setSelectedId(item.id); setTopQuery("");
     scrollRef.current?.scrollTo({ top: 0 });
+  }
+  function prefetchCategory(cat: Category) {
+    if (!data) return;
+    for (const item of data.items.filter((i) => i.categoryId === cat.id).slice(0, 24)) {
+      prefetchImg(itemDish(item, data.categories, data.items));
+    }
+  }
+  function prefetchItemById(id: number) {
+    const item = data?.items.find((i) => i.id === id);
+    if (!item || !data) return;
+    prefetchImg(itemDish(item, data.categories, data.items));
+    const variants = chickenVariants(item);
+    if (variants) { prefetchImg(variants.grilled); prefetchImg(variants.mandi); }
   }
   const trayBases = data?.trayOptions.filter((t) => t.kind === "base" && t.available) ?? [];
   const trayComps = data?.trayOptions.filter((t) => t.kind === "component" && t.available) ?? [];
@@ -315,7 +348,7 @@ export function App() {
           the seven trays filling it, search above it and the category
           strip directly below it — no tall empty carpet, no huge title.
           Category/detail zoom takes the full screen height. */}
-      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(126vw,580px)] min-h-[430px]" : "h-[min(80vw,460px)] min-h-[280px]"}`}>
+      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(126vw,580px)] min-h-[430px]" : "h-[min(88vw,480px)] min-h-[300px]"}`}>
         <Scene3D
           trays={sceneTrayItems}
           categoryItems={categorySceneItems}
@@ -328,6 +361,7 @@ export function App() {
             const item = data.items.find((i) => i.id === id);
             if (item) goItem(item);
           }}
+          onPrefetchItem={prefetchItemById}
           onIntroDone={() => setPhase("done")}
           onFallback={() => setWebglOk(false)}
         />
@@ -400,7 +434,8 @@ export function App() {
           <div className="flex items-center gap-0.5 pb-1">
             {data.categories.map((cat) => (
               <CatButton key={cat.id} label={SHORT_LABEL[cat.slug] ?? cat.name}
-                active={activeCatId === cat.id} onClick={() => goCategory(cat)} />
+                active={activeCatId === cat.id} onClick={() => goCategory(cat)}
+                onPrefetch={() => prefetchCategory(cat)} />
             ))}
           </div>
         </div>
@@ -447,7 +482,7 @@ function SearchIcon({ className }: { className?: string }) {
   );
 }
 
-function CatButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function CatButton({ label, active, onClick, onPrefetch }: { label: string; active: boolean; onClick: () => void; onPrefetch?: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // Center the active category inside its own strip only — never scroll
@@ -460,69 +495,12 @@ function CatButton({ label, active, onClick }: { label: string; active: boolean;
     strip.scrollBy({ left: b.left - r.left - r.width / 2 + b.width / 2, behavior: "smooth" });
   }, [active]);
   return (
-    <button ref={ref} type="button" onClick={onClick} aria-pressed={active}
+    <button ref={ref} type="button" onClick={onClick} onPointerDown={onPrefetch} aria-pressed={active}
       className={`min-h-[24px] shrink-0 rounded px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors ${
         active ? "bg-[#fff6e6] text-[#7d0a16]" : "text-[#fff6e6]/90 [text-shadow:0_1px_4px_rgba(0,0,0,.9)]"}`}>
       {label}
     </button>
   );
-}
-
-// Golden tray frame for «شكّل صنيتك» below ONLY, exactly as the owner
-// had it before the rim-thinning edit (14px engraved band, food at
-// 94%): the builder tray was restored at his request, while the sofra
-// / detail / category trays above show their own picture tray alone.
-function GoldenTrayFrame({ src, alt, className = "", imgClassName = "" }: {
-  src: string; alt: string; className?: string; imgClassName?: string;
-}) {
-  const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const diamonds = Array.from({ length: 64 }, (_, k) => {
-    const a = (k / 64) * Math.PI * 2;
-    return { x: 200 + Math.cos(a) * 188.5, y: 176 + Math.sin(a) * 164.5, r: (a * 180) / Math.PI + 45 };
-  });
-  return (
-    <span className={`relative block aspect-[400/352] ${className}`}>
-      <img src={src} alt={alt} draggable={false} decoding="async"
-        className={`absolute top-1/2 left-1/2 h-[94%] w-[94%] -translate-x-1/2 -translate-y-1/2 object-cover [clip-path:ellipse(48.5%_48.5%_at_50%_50%)] ${imgClassName}`} />
-      <svg viewBox="0 0 400 352" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full drop-shadow-[0_10px_10px_rgba(0,0,0,.55)]">
-        <defs>
-          <radialGradient id={`gold-${gid}`} cx="50%" cy="42%" r="65%">
-            <stop offset="80%" stopColor="#a8741c" />
-            <stop offset="90%" stopColor="#e3b959" />
-            <stop offset="96%" stopColor="#c9962e" />
-            <stop offset="100%" stopColor="#7d5510" />
-          </radialGradient>
-        </defs>
-        <path fillRule="evenodd" fill={`url(#gold-${gid})`}
-          d="M200,4 a196,172 0 1,0 .001,0 Z M200,18 a182,158 0 1,1 -.001,0 Z" />
-        <ellipse cx="200" cy="176" rx="193.5" ry="169.5" fill="none" stroke="rgba(90,55,5,.9)" strokeWidth="2.4" />
-        <ellipse cx="200" cy="176" rx="189" ry="165" fill="none" stroke="rgba(255,240,190,.55)" strokeWidth="1.2" />
-        <ellipse cx="200" cy="176" rx="183.5" ry="159.5" fill="none" stroke="rgba(90,55,5,.8)" strokeWidth="2" />
-        {diamonds.map((d, i) => (
-          <g key={i} transform={`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)}) rotate(${d.r.toFixed(1)})`}>
-            <rect x="-3" y="-3" width="6" height="6" fill="rgba(90,55,5,.8)" />
-            <rect x="-1.4" y="-1.4" width="2.8" height="2.8" fill="#e3b959" />
-          </g>
-        ))}
-        {[
-          { x: 200, y: 341, r: 0 }, { x: 200, y: 11, r: 180 },
-          { x: 11, y: 176, r: -90 }, { x: 389, y: 176, r: 90 },
-        ].map((t, i) => (
-          <g key={i} transform={`translate(${t.x} ${t.y}) rotate(${t.r})`}>
-            <text textAnchor="middle" dominantBaseline="middle" fontSize="12.5" fontWeight="700"
-              fontFamily='"Aref Ruqaa","Cairo",serif' fill="rgba(255,244,200,.8)" y="1">✦ حضرموت عنتر ✦</text>
-            <text textAnchor="middle" dominantBaseline="middle" fontSize="12.5" fontWeight="700"
-              fontFamily='"Aref Ruqaa","Cairo",serif' fill="#5e3c05">✦ حضرموت عنتر ✦</text>
-          </g>
-        ))}
-      </svg>
-    </span>
-  );
-}
-
-function isTrayItem(item: Item, categories: Menu["categories"]): boolean {
-  const slug = categories.find((c) => c.id === item.categoryId)?.slug ?? "";
-  return slug === "trays" || slug === "family";
 }
 
 function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, onClose, onBackToCategory, onAddToTray }: {
@@ -564,7 +542,7 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
         </div>
 
         <div className="detail-in order-1 w-[54%] max-w-md text-right sm:w-auto">
-          <h2 className="font-ruqaa pt-1 text-[27px] leading-[1.45] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px] sm:leading-[1.35]">
+          <h2 className="font-ruqaa pt-1 text-[24px] leading-[1.35] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px] sm:leading-[1.35]">
             {item.name}
           </h2>
           {item.description && (
@@ -872,9 +850,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
     return (
       <div key={item.id} className={`relative flex flex-col items-center rounded-2xl px-1.5 pt-2 pb-2 backdrop-blur ${n > 0 ? "bg-[#fff6e6]/95 text-[#7d0a16]" : "bg-[#1c0708]/50 text-[#fffaf0]"}`}>
         {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gold)] text-[11px] font-black text-[#fffaf0]">✓</span>}
-        {isTrayItem(item, data.categories)
-          ? <GoldenTrayFrame src={itemDish(item, data.categories, data.items)} alt="" className="w-full max-w-24" />
-          : <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />}
+        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />
         <span className="mt-1 min-h-8 text-center text-[11.5px] leading-4 font-extrabold text-balance">{item.name}</span>
         <span className={`text-[12.5px] font-black ${n > 0 ? "text-[#b51222]" : "text-[#ffd51e]"}`}>{fmt(minPrice(item))}</span>
         <span className="mt-1 flex items-center gap-1">
@@ -926,9 +902,10 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
             everything on it; search/buttons/total bar stay clear of it */}
         <div className="relative mx-auto mt-2 aspect-square transition-[width] duration-700 ease-out"
           style={{ width: `min(${(94 * Math.min(1, 0.9 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(600 * Math.min(1, 0.9 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
-          <GoldenTrayFrame src={base ? trayBaseImg(base.name) : trayBaseImg("")}
+          <img src={base ? trayBaseImg(base.name) : trayBaseImg("")}
             alt={base ? baseLabel(base.name) : "صينية رز"}
-            className="absolute top-1/2 left-1/2 w-[99%] -translate-x-1/2 -translate-y-1/2" />
+            draggable={false} decoding="async"
+            className="dish-cutout absolute top-1/2 left-1/2 w-[99%] -translate-x-1/2 -translate-y-1/2 object-contain" />
           {layers.map((layer, i) => {
             const pos = layout[i] ?? { x: 50, y: 50, w: 20 };
             return (
@@ -1020,7 +997,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
                         {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gold)] text-[11px] font-black text-[#fffaf0]">✓</span>}
                         <span className="flex h-16 w-full items-center justify-center" aria-hidden="true">
                           {Array.from({ length: trayComponentCount(c.name) }, (_, i) => (
-                            <img key={i} src={trayPieceImg(c.name)} alt="" loading="lazy"
+                            <img key={i} src={trayPieceImg(c.name)} alt="" loading="lazy" decoding="async"
                               className="dish-cutout-sm h-16 min-w-0 flex-1 object-contain" />
                           ))}
                         </span>

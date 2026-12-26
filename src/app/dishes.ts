@@ -401,10 +401,17 @@ export const TRAY_PRELOAD_IMGS: string[] = [
   "tray-arees", "tray-wohosh", "tray-habayeb",
 ].map((k) => DISH[k]!).filter(Boolean);
 
-// Every dish/piece picture on the site, for the background preload that
-// runs after the intro: once these are in the browser cache, opening a
-// category or a dish never waits on the network or shows a missing
-// picture. Trays go first (above); the rest follow in small batches.
-export const ALL_PRELOAD_IMGS: string[] = [
-  ...new Set([...Object.values(DISH), ...Object.values(PIECE)]),
+// The only pictures preloaded in the background (idle, low priority):
+// the tray-builder bases and pieces plus the two family trays — the
+// next things a visitor is likely to scroll to. Everything else loads
+// on demand at high priority the moment its category is touched, so
+// the connection is never flooded with all ~180 pictures competing
+// against the ones actually on screen (that flood is what made
+// pictures "disappear" while loading).
+export const IDLE_PRELOAD_IMGS: string[] = [
+  ...new Set([
+    DISH["base-basmati"]!, DISH["base-masri"]!, DISH["base-fatta"]!,
+    DISH["family-6"]!, DISH["family-8"]!,
+    ...Object.values(PIECE),
+  ].filter(Boolean)),
 ];
