@@ -411,7 +411,7 @@ export const TRAY_PRELOAD_IMGS: string[] = [
 export const IDLE_PRELOAD_IMGS: string[] = [
   ...new Set([
     DISH["base-basmati"]!, DISH["base-masri"]!, DISH["base-fatta"]!,
-    DISH["family-6"]!, DISH["family-8"]!,
+    DISH["family-6"]!, DISH["family-8"]!, DISH["turkey-kofta"]!, DISH["duck-kofta"]!,
     ...Object.values(PIECE),
     ...Object.values(DISH),
   ].filter(Boolean)),

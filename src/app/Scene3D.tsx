@@ -626,8 +626,8 @@ function buildScene(
   // contact shadow: dense core under the foot, soft falloff on the cloth
   const blobTex = canvasTexture(256, 256, (g) => {
     const rad = g.createRadialGradient(128, 128, 8, 128, 128, 126);
-    rad.addColorStop(0, "rgba(0,0,0,.46)");
-    rad.addColorStop(0.52, "rgba(0,0,0,.26)");
+    rad.addColorStop(0, "rgba(0,0,0,.34)");
+    rad.addColorStop(0.52, "rgba(0,0,0,.16)");
     rad.addColorStop(0.8, "rgba(0,0,0,.09)");
     rad.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = rad;
@@ -881,7 +881,7 @@ function buildScene(
     const blob = new THREE.Mesh(blobGeo, blobMat);
     // shadow falls away from the side key, slightly elliptical
     blob.position.set(-0.1, 0.015, -0.06);
-    blob.scale.set(0.56, 1, 0.48);
+    blob.scale.set(0.42, 1, 0.36);
     blob.renderOrder = 1;
     group.add(blob);
     scene.add(group);
@@ -1082,8 +1082,8 @@ function buildScene(
     }
     // dim targets: the rest of the sofra dims behind category / detail
     const mode = sel ? "detail" : p.categoryItems ? "category" : "full";
-    for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.16 : 0.1;
-    for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.1 : 1;
+    for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.16 : 0.04;
+    for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.04 : 1;
   }
 
   function skipIntro() {
@@ -1208,8 +1208,8 @@ function buildScene(
     const spread = 1 + Math.min(0.55, hgt * 0.09);
     // Small, soft contact shadow hugging the dish — never a big dark
     // halo spreading across the carpet.
-    dish.blob.scale.set(0.56 * spread, 1, 0.48 * spread);
-    dish.blobMat.opacity = 0.34 * clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
+    dish.blob.scale.set(0.42 * spread, 1, 0.36 * spread);
+    dish.blobMat.opacity = 0.22 * clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
     // HTML label projected from the dish
     const el = labelRefs.get(dish.key);
     if (!el) return;
@@ -1374,7 +1374,7 @@ function buildScene(
       // centred at ~28% from the left so the whole rim clears the
       // left edge and the smaller price/components panel beside it
       // (right ~44%) never covers the food.
-      const endScale = clamp((halfW * 0.49) / radiusFactor, 0.8, 2.3);
+      const endScale = clamp((halfW * 0.51) / radiusFactor, 0.8, 2.3);
       const endR = endScale * radiusFactor;
       const anchorY = clamp(endR * 0.62 + 0.3, 1.25, 2.1);
       const anchor = new THREE.Vector3(want.target.x - halfW * 0.44, anchorY, want.target.z + 0.85);

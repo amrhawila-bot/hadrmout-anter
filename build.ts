@@ -52,12 +52,18 @@ if (!result.success) {
   const trayAssets = result.outputs
     .map((o) => o.path.split("/dist/")[1] ?? "")
     .filter((rel) => /^assets\/tray-(tawfeer|laylat|royal|torta|arees|wohosh|habayeb)-/.test(rel));
-  if (trayAssets.length > 0) {
+  // Family trays and the turkey feast preload at low priority right
+  // behind the seven trays, so opening them never waits on the network.
+  const earlyAssets = result.outputs
+    .map((o) => o.path.split("/dist/")[1] ?? "")
+    .filter((rel) => /^assets\/(family-6|family-8|turkey-kofta)-/.test(rel));
+  if (trayAssets.length > 0 || earlyAssets.length > 0) {
     const indexPath = join(outdir, "index.html");
     const html = await Bun.file(indexPath).text();
-    const links = trayAssets
-      .map((rel) => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="/${rel}" />`)
-      .join("\n    ");
+    const links = [
+      ...trayAssets.map((rel) => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="/${rel}" />`),
+      ...earlyAssets.map((rel) => `<link rel="preload" as="image" type="image/webp" fetchpriority="low" href="/${rel}" />`),
+    ].join("\n    ");
     await Bun.write(indexPath, html.replace("</head>", `    ${links}\n  </head>`));
   }
 }
