@@ -45,6 +45,8 @@ type Info = {
 };
 type LocalState = {
   version: 1;
+  // Set once the printed-menu price check below has run on this device.
+  pricesChecked?: number;
   info: Info;
   categories: Category[];
   items: Item[];
@@ -94,6 +96,7 @@ function initialState(): LocalState {
   }));
   return {
     version: 1,
+    pricesChecked: 1,
     info: structuredClone(SEED_INFO),
     categories,
     items,
@@ -136,12 +139,45 @@ function normalizeState(value: unknown): LocalState | null {
   return normalized;
 }
 
+// One-time printed-menu price check (owner reported «الاسعار باظت»):
+// every seed item/tray option still present under its printed name gets
+// its printed price back, whatever an older stored state had. Names,
+// photos, availability, added items and every other admin edit stay;
+// after this runs once, admin price edits stick as before.
+function repairPrices(state: LocalState): LocalState {
+  if (state.pricesChecked === 1) return state;
+  const slugById = new Map(state.categories.map((c) => [c.id, c.slug]));
+  const seedPrice = new Map<string, Size[]>();
+  for (const cat of SEED_MENU) {
+    for (const [name, price] of cat.items) {
+      seedPrice.set(
+        `${cat.slug}\n${name}`,
+        Array.isArray(price)
+          ? price.map(([label, p]) => ({ label, price: p }))
+          : [{ label: "", price }],
+      );
+    }
+  }
+  for (const item of state.items) {
+    const sizes = seedPrice.get(`${slugById.get(item.categoryId) ?? ""}\n${item.name}`);
+    if (sizes) item.sizes = structuredClone(sizes);
+  }
+  const seedTray = new Map(SEED_TRAY.map((t) => [`${t.kind}\n${t.name}`, t.price]));
+  for (const opt of state.trayOptions) {
+    const price = seedTray.get(`${opt.kind}\n${opt.name}`);
+    if (price !== undefined) opt.price = price;
+  }
+  state.pricesChecked = 1;
+  try { saveState(state); } catch { /* repaired in memory at least */ }
+  return state;
+}
+
 function loadState(): LocalState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = normalizeState(JSON.parse(raw) as unknown);
-      if (parsed) return parsed;
+      if (parsed) return repairPrices(parsed);
     }
   } catch {
     // Corrupt/blocked local storage falls back to the printed menu.

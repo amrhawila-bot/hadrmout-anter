@@ -5,7 +5,7 @@ import { api, type ApiResponse } from "./api";
 
 import { Admin } from "./Admin";
 import { Scene3D, type SceneItem, type VesselKind } from "./Scene3D";
-import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind } from "./dishes";
+import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind, TRAY_PRELOAD_IMGS } from "./dishes";
 
 setFailureNoticeText((_error, message) => `حصلت مشكلة: ${message}`);
 
@@ -66,6 +66,17 @@ export function App() {
   const builderRef = useRef<HTMLElement>(null);
   const reduced = useMemo(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+
+  // Start the seven tray pictures downloading immediately, in parallel
+  // with the menu request, at high priority.
+  useEffect(() => {
+    for (const src of TRAY_PRELOAD_IMGS) {
+      const img = new Image();
+      img.fetchPriority = "high";
+      img.decoding = "async";
+      img.src = src;
+    }
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -153,13 +164,15 @@ export function App() {
   const vesselFor = (item: Item): VesselKind => {
     const slug = data.categories.find((c) => c.id === item.categoryId)?.slug ?? "";
     const n = item.name;
-    // Trays on wide flat metal trays; individual meals on simple plain
-    // plates; tagines in clay tagines; the fakhara in its deep clay pot.
+    // Named/family trays on a shallow iron tray with the food heaped
+    // above its rim; ALL poultry (chicken, mixes, pigeon, duck, turkey)
+    // and every tagine dish in a clay tagine (طاجن فخار); the fakhara in
+    // its deep clay pot; sheep/goat feasts on an iron tray.
     if (slug === "trays" || slug === "family") return "tray";
     if (n.includes("فخارة")) return "pot";
-    if (n.includes("ربع فرخة") && n.includes("بشاميل")) return "plate"; // quarter + clay tagine beside it
     if (slug === "tagines" || /طاجن|ورق عنب بال|ورق كرنب|ديناميت|معمر/.test(n)) return "clay";
-    if (/خروف|تيس|ديك رومي|بطة/.test(n)) return "tray";
+    if (slug === "chicken" || slug === "mixes" || /فرخة|حمام|بطة|ديك رومي/.test(n)) return "clay";
+    if (/خروف|تيس/.test(n)) return "tray";
     if (slug === "meats" && /حضرمي|تيس/.test(n)) return "tray";
     if (/^كيلو/.test(n.trim())) return "tray";
     if (/سندوتش|حواوشي|تميس|ملوح/.test(n)) return "parchment";

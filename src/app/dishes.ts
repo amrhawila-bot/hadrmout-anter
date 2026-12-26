@@ -392,3 +392,11 @@ export function trayPieceKind(img: string): string {
 
 export const feastTrayImg = DISH["feast-tray"]!;
 export const sofraDishImg = DISH["goat-half"]!;
+
+// The seven sofra tray pictures: preloaded at high priority the moment
+// the page opens, before the menu data arrives, so the trays are never
+// empty discs waiting on the network.
+export const TRAY_PRELOAD_IMGS: string[] = [
+  "tray-tawfeer", "tray-laylat", "tray-royal", "tray-torta",
+  "tray-arees", "tray-wohosh", "tray-habayeb",
+].map((k) => DISH[k]!).filter(Boolean);

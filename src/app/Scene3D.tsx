@@ -567,10 +567,10 @@ function buildScene(
     geo: THREE.BufferGeometry; color: number; roughness: number; metalness: number;
     env: number; foodY: number; foodScale: number; aoY: number;
   }> = {
-    tray:      { geo: trayGeo,      color: 0xf2f5f7, roughness: 0.36, metalness: 0.32, env: 0.9,  foodY: 0.115, foodScale: 1.06, aoY: 0.105 },
+    tray:      { geo: trayGeo,      color: 0xdfe5ea, roughness: 0.3,  metalness: 0.55, env: 0.9,  foodY: 0.17,  foodScale: 1.1,  aoY: 0.105 },
     plate:     { geo: plateGeo2,    color: 0xfffaf2, roughness: 0.42, metalness: 0,    env: 0.3,  foodY: 0.17, foodScale: 1,    aoY: 0.165 },
     bowl:      { geo: bowlGeo,      color: 0xf3e6d0, roughness: 0.5,  metalness: 0,    env: 0.3,  foodY: 0.36, foodScale: 0.97, aoY: 0.35 },
-    clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.38, foodScale: 0.98, aoY: 0.37 },
+    clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.42, foodScale: 1.0,  aoY: 0.37 },
     pot:       { geo: potGeo,       color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.74, foodScale: 0.8,  aoY: 0.7 },
     pan:       { geo: panGeo,       color: 0x2e2320, roughness: 0.55, metalness: 0.6,  env: 0.5,  foodY: 0.22, foodScale: 0.98, aoY: 0.21 },
     parchment: { geo: parchmentGeo, color: 0xe3d0aa, roughness: 0.92, metalness: 0,    env: 0.2,  foodY: 0.07, foodScale: 1,    aoY: 0.06 },
@@ -588,14 +588,16 @@ function buildScene(
     }
     foodGeo.computeVertexNormals();
   }
-  // trays: the food spreads almost flat across the wide floor
+  // trays: the food is HEAPED in a tall mound rising well above the
+  // iron tray's rim (الأكل بارز ومكوّم طالع من الصينية), never flat or
+  // sunken inside it
   const trayFoodGeo = new THREE.PlaneGeometry(1, 1, 26, 26).rotateX(-Math.PI / 2);
   {
     const pos = trayFoodGeo.getAttribute("position") as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const r2 = (x * x + z * z) / 0.25;
-      pos.setY(i, 0.09 * Math.pow(Math.max(0, 1 - r2), 0.75));
+      pos.setY(i, 0.38 * Math.pow(Math.max(0, 1 - r2), 0.65));
     }
     trayFoodGeo.computeVertexNormals();
   }
