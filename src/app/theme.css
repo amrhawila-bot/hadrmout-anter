@@ -1,0 +1,482 @@
+@import url('https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #170607;
+  --surface: #fff6e6;
+  --text: #351114;
+  --dim: #8a5a4a;
+  --border: #ecd9ae;
+  --accent: #b51222;
+  --on-accent: #fffaf0;
+  --gold: #ffd51e;
+  --gold-soft: #ffe45c;
+  --cream: #fff6e6;
+  --gold-ink: #351114;
+  --sofra: #ad1020;
+  --sofra-deep: #650812;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c0708;
+    --surface: #2a1113;
+    --text: #fff6e6;
+    --dim: #e8c9a8;
+    --border: #6d2a2e;
+    --accent: #d11a2b;
+    --on-accent: #f6ead0;
+  }
+}
+
+body { font-family: "Cairo", system-ui, sans-serif; }
+.font-ruqaa { font-family: "Aref Ruqaa", "Cairo", serif; }
+
+/* Heritage geometric pattern for the sofra cloth edges */
+.sofra-pattern {
+  background-color: var(--sofra);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255,213,30,.16) 0 2px, transparent 3px),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.10) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.10) 0 2px, transparent 2px 26px),
+    radial-gradient(ellipse at center, #c11224 0%, var(--sofra) 55%, var(--sofra-deep) 100%);
+  background-size: 52px 52px, 52px 52px, 52px 52px, 100% 100%;
+}
+.sofra-border {
+  background:
+    repeating-linear-gradient(90deg, var(--gold) 0 10px, transparent 10px 20px),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.55) 0 6px, transparent 6px 14px);
+  background-size: 100% 3px, 100% 10px;
+  background-repeat: no-repeat;
+  background-position: top, bottom;
+}
+
+@keyframes curtain-open {
+  0% { transform: perspective(900px) rotateX(72deg) scaleY(.12); opacity: .4; }
+  55% { transform: perspective(900px) rotateX(-6deg) scaleY(1.02); opacity: 1; }
+  100% { transform: perspective(900px) rotateX(0deg) scaleY(1); opacity: 1; }
+}
+.curtain-open { transform-origin: top center; animation: curtain-open 1.5s cubic-bezier(.22,.9,.3,1) both; }
+
+@keyframes particle-rise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  25% { opacity: .9; }
+  100% { transform: translateY(-46px) scale(.4); opacity: 0; }
+}
+.particle { animation: particle-rise 1.6s ease-out both; }
+
+@keyframes dish-in {
+  from { transform: translateY(14px) scale(.7); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.dish-in { animation: dish-in .7s cubic-bezier(.2,.9,.3,1.2) both; }
+
+@keyframes sheet-up {
+  from { transform: translateY(48px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sheet-up { animation: sheet-up .35s ease-out both; }
+
+.camera { transition: transform 1s cubic-bezier(.25,.8,.25,1); will-change: transform; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain-open, .particle, .dish-in, .sheet-up { animation: none !important; }
+  .camera { transition: none !important; }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+/* Heritage trim strip along the sofra edges (diamond band) */
+.sofra-trim {
+  background-color: #7d0a16;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255,213,30,.9) 0 1.6px, transparent 2.4px),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.5) 0 1.5px, transparent 1.5px 13px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.5) 0 1.5px, transparent 1.5px 13px);
+  background-size: 13px 100%, 13px 100%, 13px 100%;
+  border-top: 1px solid rgba(255,213,30,.55);
+  border-bottom: 1px solid rgba(255,213,30,.55);
+}
+
+/* The carpet unrolls: cloth unfolds downward in 3D while the roll travels down */
+@keyframes sofra-unroll {
+  0% { clip-path: inset(0 0 96% 0); transform: perspective(1100px) rotateX(38deg); transform-origin: top center; }
+  60% { clip-path: inset(0 0 0 0); transform: perspective(1100px) rotateX(-4deg); }
+  100% { clip-path: inset(0 0 0 0); transform: perspective(1100px) rotateX(0deg); }
+}
+.sofra-unroll { animation: sofra-unroll 1.6s cubic-bezier(.25,.8,.3,1) both; }
+@keyframes sofra-roll-move {
+  0% { transform: translateY(0) scaleY(1); opacity: 1; }
+  85% { transform: translateY(96dvh) scaleY(.55); opacity: 1; }
+  100% { transform: translateY(102dvh) scaleY(.4); opacity: 0; }
+}
+.sofra-roll {
+  background: linear-gradient(180deg, #8f0d1a 0%, #d11a2b 28%, #b51222 55%, #1c0708 100%);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 18px 34px rgba(0,0,0,.55);
+  animation: sofra-roll-move 1.6s cubic-bezier(.25,.8,.3,1) both;
+}
+
+/* Camera push-in when a category's dishes appear on the sofra */
+@keyframes scene-zoom {
+  from { transform: perspective(1100px) rotateX(10deg) scale(.86); opacity: .55; }
+  to { transform: perspective(1100px) rotateX(0deg) scale(1); opacity: 1; }
+}
+.scene-zoom-in { transform-origin: center 38%; animation: scene-zoom .85s cubic-bezier(.25,.8,.3,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sofra-unroll, .sofra-roll, .scene-zoom-in { animation: none !important; }
+}
+
+/* Dishes fly down onto the carpet and settle with a soft bounce */
+@keyframes plate-fly {
+  0% { transform: translateY(-48dvh) rotate(-16deg) scale(.5); opacity: 0; }
+  45% { opacity: 1; }
+  68% { transform: translateY(7px) rotate(2.5deg) scale(1.05); opacity: 1; }
+  84% { transform: translateY(-5px) rotate(-1deg) scale(.99); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+.plate-fly { animation: plate-fly .95s cubic-bezier(.22,.9,.3,1) both; will-change: transform, opacity; }
+
+/* The tapped tray spins a full turn as the camera pushes in, then settles */
+@keyframes plate-spin {
+  0% { transform: rotate(-200deg) scale(.55); opacity: .4; }
+  70% { transform: rotate(14deg) scale(1.04); opacity: 1; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+.plate-spin { animation: plate-spin 1.35s cubic-bezier(.2,.85,.3,1) both; will-change: transform; }
+
+/* Hot steam wisps rising and dissolving */
+@keyframes steam-rise {
+  0% { transform: translate(-50%, 6px) scaleX(1) scaleY(.7); opacity: 0; }
+  30% { opacity: .75; }
+  60% { transform: translate(calc(-50% + 7px), -34px) scaleX(1.5) scaleY(1.15); opacity: .45; }
+  100% { transform: translate(calc(-50% - 6px), -68px) scaleX(2.1) scaleY(1.5); opacity: 0; }
+}
+.steam-wisp {
+  position: absolute; bottom: 64%; width: 22px; height: 58px; border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(255,252,245,.85) 0%, rgba(255,252,245,.35) 55%, transparent 75%);
+  filter: blur(5px); pointer-events: none;
+  animation: steam-rise 2.6s ease-in-out infinite;
+}
+.steam-wisp.sm { width: 9px; height: 26px; filter: blur(3.5px); }
+
+/* Warm light pooling on the carpet */
+.sofra-glow {
+  background: radial-gradient(ellipse 75% 55% at 50% 42%, rgba(255,213,30,.20) 0%, rgba(255,213,30,.05) 45%, transparent 72%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate-fly, .plate-spin, .steam-wisp { animation: none !important; }
+  .steam-wisp { display: none; }
+}
+
+/* ===== Carpet scene (reference-video rebuild) ===== */
+.scene-dark {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 38%, rgba(181,18,34,.32) 0%, transparent 60%),
+    radial-gradient(ellipse at center, #2a0709 0%, #120202 70%, #0a0101 100%);
+}
+.scene-perspective { perspective: 1150px; perspective-origin: 50% 42%; }
+.world-camera {
+  transform-style: preserve-3d;
+  transition: transform 1.15s cubic-bezier(.25,.8,.25,1), filter 1.15s ease, opacity .8s ease;
+  will-change: transform, filter;
+}
+.carpet {
+  background-color: #b51222;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255,213,30,.14) 0 1.6px, transparent 2.6px),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.07) 0 2px, transparent 2px 30px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.07) 0 2px, transparent 2px 30px),
+    radial-gradient(ellipse 80% 62% at 50% 44%, #c11224 0%, #b51222 52%, #650812 100%);
+  background-size: 30px 30px, 30px 30px, 30px 30px, 100% 100%;
+  box-shadow: 0 34px 70px rgba(0,0,0,.75), inset 0 0 90px rgba(0,0,0,.5);
+}
+/* Heritage triangle/diamond border bands on the four carpet edges */
+.carpet-band {
+  background-color: #170607;
+  background-image:
+    linear-gradient(45deg, transparent 44%, rgba(255,213,30,.85) 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, rgba(255,241,207,.8) 44% 56%, transparent 56%),
+    radial-gradient(circle at 50% 50%, #d11a2b 0 1.8px, transparent 2.6px);
+  background-size: 15px 15px, 15px 15px, 15px 15px;
+  background-position: 0 0, 7.5px 0, 0 0;
+}
+.band-top { border-bottom: 2px solid rgba(255,213,30,.8); box-shadow: 0 3px 0 rgba(0,0,0,.45); }
+.band-bottom { border-top: 2px solid rgba(255,213,30,.8); box-shadow: 0 -3px 0 rgba(0,0,0,.45); }
+.band-side { border-left: 2px solid rgba(255,213,30,.55); border-right: 2px solid rgba(255,213,30,.55); }
+
+/* Metal bowl rim + soft contact shadow */
+.bowl-rim {
+  background: conic-gradient(from 215deg, #f8e7bd, #b98a3e 22%, #fff6dd 45%, #8a6428 68%, #e9cf96 85%, #f8e7bd);
+  box-shadow: 0 14px 26px rgba(0,0,0,.6), inset 0 0 0 2px rgba(58,36,3,.35);
+}
+.plate-shadow {
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 55%, transparent 75%);
+  filter: blur(3px);
+}
+
+/* Opening: the huge diagonal carpet roll */
+@keyframes roll-exit {
+  0% { transform: rotate(33deg) translate(0, 0) scale(1); opacity: 1; }
+  45% { transform: rotate(33deg) translate(3%, 2%) scale(1); opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: rotate(33deg) translate(30%, 20%) scale(.5); opacity: 0; }
+}
+.carpet-roll {
+  background: linear-gradient(180deg, #1c0708 0%, #8f0d1a 18%, #d11a2b 42%, #d11a2b 52%, #b51222 72%, #2a0507 100%);
+  border-radius: 999px;
+  box-shadow: 0 42px 80px rgba(0,0,0,.85), inset 0 -26px 44px rgba(0,0,0,.55), inset 0 18px 30px rgba(255,205,190,.18);
+  animation: roll-exit 2s cubic-bezier(.3,.7,.3,1) both;
+  will-change: transform, opacity;
+}
+.roll-band {
+  background-color: #170607;
+  background-image:
+    linear-gradient(45deg, transparent 43%, rgba(255,213,30,.9) 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, rgba(255,241,207,.85) 43% 57%, transparent 57%),
+    radial-gradient(circle at 50% 50%, #d11a2b 0 2.6px, transparent 3.6px);
+  background-size: 22px 22px, 22px 22px, 22px 22px;
+  box-shadow: inset 0 -18px 30px rgba(0,0,0,.65), inset 0 14px 24px rgba(255,205,190,.16);
+  border-left: 3px solid rgba(255,213,30,.85);
+  border-right: 3px solid rgba(255,213,30,.85);
+}
+.roll-cap {
+  background:
+    radial-gradient(circle at 50% 50%, #ffd51e 0 6%, #b51222 7% 14%, #fff1cf 15% 18%, #170607 19% 30%, #d11a2b 31% 42%, #ffd51e 43% 47%, #7d0a16 48% 62%, #c11224 63% 80%, #1c0708 81% 100%);
+  box-shadow: inset -14px 0 30px rgba(0,0,0,.6), 0 20px 40px rgba(0,0,0,.6);
+}
+@keyframes intro-veil {
+  0% { opacity: 1; }
+  68% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.intro-veil { animation: intro-veil 2s ease-out both; }
+
+/* Side tray panel slides in from the edge */
+@keyframes tray-panel-in {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(0); }
+}
+.tray-panel-in { animation: tray-panel-in .45s cubic-bezier(.25,.8,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .tray-panel-in { animation: none !important; } }
+
+/* Golden sparks while dishes land */
+@keyframes spark-float {
+  0% { transform: translateY(10px) scale(.6); opacity: 0; }
+  30% { opacity: .95; }
+  100% { transform: translateY(-56px) scale(1.15); opacity: 0; }
+}
+.spark {
+  position: absolute; width: 5px; height: 5px; border-radius: 999px;
+  background: radial-gradient(circle, #fff1cf 0%, #ffd51e 60%, transparent 75%);
+  pointer-events: none; animation: spark-float 1.5s ease-out both;
+}
+
+/* Detail info slides in from the side, like the reference */
+@keyframes detail-in {
+  from { transform: translateX(-26px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.detail-in { animation: detail-in .7s cubic-bezier(.25,.8,.3,1) .25s both; }
+@keyframes bowl-in {
+  0% { transform: translateY(-16dvh) rotate(-150deg) scale(.6); opacity: 0; }
+  60% { opacity: 1; }
+  82% { transform: translateY(6px) rotate(10deg) scale(1.03); opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+.bowl-in { animation: bowl-in 1.15s cubic-bezier(.22,.9,.3,1) both; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .carpet-roll, .intro-veil, .spark, .detail-in, .bowl-in { animation: none !important; }
+  .world-camera { transition: none !important; }
+  .spark { display: none; }
+}
+
+/* ===== Professional carpet world (reference composition) ===== */
+.floor-dark {
+  background:
+    radial-gradient(ellipse 95% 70% at 50% 40%, rgba(181,18,34,.36) 0%, transparent 62%),
+    radial-gradient(ellipse at center, #1c0708 0%, #1a0709 72%, #120405 100%);
+}
+.carpet-cloth {
+  background-color: #b51222;
+  /* same diamond lattice and burgundy family as the 3D carpet above */
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255,213,30,.13) 0 1.4px, transparent 2.4px),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.07) 0 2px, transparent 2px 34px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.07) 0 2px, transparent 2px 34px),
+    radial-gradient(ellipse 82% 64% at 50% 44%, #c11224 0%, #b51222 54%, #7d0a16 100%);
+  background-size: 34px 34px, 34px 34px, 34px 34px, 100% 100%;
+  box-shadow: inset 0 0 70px rgba(0,0,0,.35);
+}
+.carpet-trapezoid { clip-path: polygon(6.5% 0, 93.5% 0, 100% 100%, 0 100%); }
+@media (min-width: 640px) {
+  .carpet-trapezoid { clip-path: polygon(3.5% 0, 96.5% 0, 100% 100%, 0 100%); }
+}
+.band-pattern {
+  background-color: #170607;
+  background-image:
+    linear-gradient(45deg, transparent 43%, rgba(255,213,30,.9) 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, rgba(255,241,207,.85) 43% 57%, transparent 57%),
+    radial-gradient(circle at 50% 50%, #d11a2b 0 2px, transparent 3px);
+  background-size: 16px 16px, 16px 16px, 16px 16px;
+  background-position: 0 0, 8px 0, 0 0;
+}
+.band-h { border-top: 2px solid rgba(255,213,30,.75); border-bottom: 2px solid rgba(255,213,30,.75); }
+.dish-cutout { filter: saturate(1.07) contrast(1.03) drop-shadow(0 12px 10px rgba(0,0,0,.6)); }
+.dish-cutout-sm { filter: drop-shadow(0 7px 6px rgba(0,0,0,.6)); }
+/* Food pieces resting directly on the tray rice: soft contact shadow only,
+   no plate or bowl outline around them. */
+.tray-piece { filter: saturate(1.07) contrast(1.03) drop-shadow(0 6px 5px rgba(58,30,4,.45)); }
+
+.world-cam { transition: transform 1.15s cubic-bezier(.25,.8,.25,1), filter 1.15s ease; will-change: transform, filter; }
+.scene-persp { perspective: 1200px; perspective-origin: 50% 40%; }
+
+/* One huge diagonal roll filling the screen, patterned body and edge bands.
+   Its transform is driven from JS (introGeometry in App.tsx) from the same
+   progress value that clips the spread carpet to its trailing edge, so the
+   cloth leaves the roll continuously — no separate CSS animation to drift. */
+.intro-roll {
+  background-color: #a90f1d;
+  background-image:
+    linear-gradient(180deg, rgba(20,2,4,.88) 0%, rgba(20,2,4,.25) 18%, rgba(255,205,190,.28) 42%, rgba(255,205,190,.05) 55%, rgba(20,2,4,.45) 78%, rgba(10,1,2,.92) 100%),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.17) 0 2px, transparent 2px 34px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.17) 0 2px, transparent 2px 34px),
+    linear-gradient(180deg, #7d0a16 0%, #d11a2b 45%, #a90f1d 72%, #1c0708 100%);
+  background-size: 100% 100%, 34px 34px, 34px 34px, 100% 100%;
+  border-radius: 999px;
+  box-shadow: 0 24px 36px rgba(0,0,0,.8), inset 0 -20px 32px rgba(0,0,0,.55), inset 0 14px 22px rgba(255,205,190,.2);
+  will-change: transform;
+}
+.roll-band2 {
+  background-color: #170607;
+  background-image:
+    linear-gradient(45deg, transparent 42%, rgba(255,213,30,.95) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, rgba(255,241,207,.9) 42% 58%, transparent 58%),
+    radial-gradient(circle at 50% 50%, #d11a2b 0 3px, transparent 4px);
+  background-size: 24px 24px, 24px 24px, 24px 24px;
+  border-left: 3px solid rgba(255,213,30,.85);
+  border-right: 3px solid rgba(255,213,30,.85);
+  box-shadow: inset 0 -20px 32px rgba(0,0,0,.65), inset 0 14px 24px rgba(255,205,190,.16);
+}
+
+/* Dishes fly in along an arc and settle with a soft bounce */
+@keyframes fly-in {
+  0% { transform: translate(-16vw, -36dvh) rotate(-20deg) scale(.55); opacity: 0; }
+  42% { opacity: 1; }
+  72% { transform: translate(1.5vw, 7px) rotate(3deg) scale(1.05); opacity: 1; }
+  87% { transform: translate(0, -4px) rotate(-1deg) scale(.99); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+}
+.fly-in { animation: fly-in 1s cubic-bezier(.22,.9,.3,1) both; will-change: transform, opacity; }
+@keyframes spark-burst {
+  0% { transform: translateY(4px) scale(.5); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(-34px) scale(1.2); opacity: 0; }
+}
+.spark-burst {
+  position: absolute; width: 5px; height: 5px; border-radius: 999px; pointer-events: none;
+  background: radial-gradient(circle, #f0dcb0 0%, #ffd51e 60%, transparent 78%);
+  animation: spark-burst .8s ease-out both;
+}
+
+@keyframes sheet-down {
+  from { transform: translateY(-46px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sheet-down { animation: sheet-down .35s ease-out both; }
+
+/* The tapped tray spins a full turn while it grows into its side. */
+@keyframes detail-dish-in {
+  0% { transform: translateY(-10dvh) rotate(-360deg) scale(.45); opacity: 0; }
+  45% { opacity: 1; }
+  78% { transform: translateY(6px) rotate(14deg) scale(1.05); opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+.detail-dish-in { animation: detail-dish-in 1.3s cubic-bezier(.22,.9,.3,1) both; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fly-in, .spark-burst, .sheet-down, .detail-dish-in { animation: none !important; }
+  .world-cam { transition: none !important; }
+  .spark-burst { display: none; }
+}
+
+/* Tray-builder layers land on the rice tray one by one */
+@keyframes layer-in {
+  0% { opacity: 0; margin-top: -46px; }
+  60% { opacity: 1; }
+  100% { opacity: 1; margin-top: 0; }
+}
+.layer-in { animation: layer-in .55s cubic-bezier(.22,.9,.3,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .layer-in { animation: none !important; }
+}
+
+/* ===== Wide carpet scene: trays only, unrolled across the width ===== */
+/* Landscape trapezoid: the carpet is laid across the screen, wider than
+   tall, with the dark floor visible above and below it. */
+.carpet-wide { clip-path: polygon(3.5% 0, 96.5% 0, 100% 100%, 0 100%); }
+/* Vertical roll travelling right-to-left, spreading the wide carpet.
+   Its left/width are driven from JS (introGeometry) from the same progress
+   value that clips the cloth to the roll's seam. */
+.intro-roll-wide {
+  background-color: #a90f1d;
+  background-image:
+    linear-gradient(90deg, rgba(20,2,4,.9) 0%, rgba(20,2,4,.3) 22%, rgba(255,205,190,.3) 46%, rgba(255,205,190,.06) 62%, rgba(20,2,4,.5) 84%, rgba(10,1,2,.94) 100%),
+    repeating-linear-gradient(45deg, rgba(255,213,30,.17) 0 2px, transparent 2px 34px),
+    repeating-linear-gradient(-45deg, rgba(255,213,30,.17) 0 2px, transparent 2px 34px),
+    linear-gradient(90deg, #7d0a16 0%, #d11a2b 45%, #a90f1d 72%, #1c0708 100%);
+  background-size: 100% 100%, 34px 34px, 34px 34px, 100% 100%;
+  border-radius: 999px / 40px;
+  box-shadow: 0 24px 36px rgba(0,0,0,.8), inset -18px 0 30px rgba(0,0,0,.55), inset 14px 0 24px rgba(255,205,190,.2);
+  will-change: left, width;
+}
+.roll-band-wide {
+  background-color: #170607;
+  background-image:
+    linear-gradient(45deg, transparent 42%, rgba(255,213,30,.95) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, rgba(255,241,207,.9) 42% 58%, transparent 58%),
+    radial-gradient(circle at 50% 50%, #d11a2b 0 3px, transparent 4px);
+  background-size: 24px 24px, 24px 24px, 24px 24px;
+  border-top: 3px solid rgba(255,213,30,.85);
+  border-bottom: 3px solid rgba(255,213,30,.85);
+  box-shadow: inset -18px 0 30px rgba(0,0,0,.65), inset 14px 0 24px rgba(255,205,190,.16);
+}

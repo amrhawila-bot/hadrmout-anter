@@ -1,0 +1,1309 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+// The sofra as a real 3D scene (WebGL / Three.js), rebuilt to match the
+// reference video: a huge diagonal carpet roll unrolls across a dark void
+// revealing the patterned red carpet behind it, the seven named trays fly
+// in with sparks and settle as metal-rimmed bodies with contact shadows,
+// category selection flies the camera along the carpet to that category's
+// region of dishes (the rest dimmed), and tapping a dish pushes the camera
+// in while the dish spins up steaming on one side of the screen.
+// Dish names/prices are HTML labels projected from the 3D positions every
+// frame, so they stay crisp, readable and tappable.
+
+// Only the seven named trays sit on a metal tray. Every other dish is
+// served in the vessel that suits it: a ceramic rice plate, a fatta/soup
+// bowl, a clay tagine, the deep fakhara pot, an iron pan, or parchment
+// for sandwiches and breads.
+export type VesselKind = "tray" | "plate" | "bowl" | "clay" | "pot" | "pan" | "parchment";
+
+export type SceneItem = {
+  id: number;
+  name: string;
+  price: number;
+  img: string;
+  available: boolean;
+  vessel?: VesselKind;
+};
+
+type Props = {
+  trays: SceneItem[];
+  categoryItems: SceneItem[] | null; // null = full sofra (trays only)
+  categoryId: number | null;
+  selected: SceneItem | null;
+  detailImg: string | null;
+  reduced: boolean;
+  skipSignal: number;
+  onSelectItem: (id: number) => void;
+  onIntroDone: () => void;
+  onFallback: () => void;
+};
+
+const num = (n: number) => n.toLocaleString("ar-EG-u-nu-latn");
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeOutBack = (t: number) => {
+  const c = 1.35;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+};
+
+// ---------- canvas textures: carpet field, heritage band, roll, sprites ----------
+function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  if (g) draw(g);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function carpetFieldTexture() {
+  return canvasTexture(512, 512, (g) => {
+    g.fillStyle = "#8f0a16";
+    g.fillRect(0, 0, 512, 512);
+    // woven noise
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = Math.random() > 0.5 ? "rgba(255,170,150,.05)" : "rgba(60,0,8,.07)";
+      g.fillRect(Math.random() * 512, Math.random() * 512, 2, 1);
+    }
+    // subtle diamond lattice
+    g.strokeStyle = "rgba(255,241,207,.13)";
+    g.lineWidth = 1.4;
+    const s = 64;
+    for (let y = -1; y < 9; y++) for (let x = -1; x < 9; x++) {
+      const cx = x * s + (y % 2 ? s / 2 : 0), cy = y * s;
+      g.beginPath();
+      g.moveTo(cx, cy - s / 2); g.lineTo(cx + s / 2, cy); g.lineTo(cx, cy + s / 2); g.lineTo(cx - s / 2, cy);
+      g.closePath(); g.stroke();
+      g.fillStyle = "rgba(255,213,30,.28)";
+      g.beginPath(); g.arc(cx, cy, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+function drawBand(g: CanvasRenderingContext2D, w: number, h: number) {
+  g.fillStyle = "#1c0708";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#ffd51e";
+  g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
+  const step = h * 1.15;
+  for (let x = step / 2; x < w + step; x += step) {
+    const cy = h / 2, r = h * 0.34;
+    // cream diamond with red/gold core, triangles between
+    g.fillStyle = "#fff1cf";
+    g.beginPath();
+    g.moveTo(x, cy - r); g.lineTo(x + r, cy); g.lineTo(x, cy + r); g.lineTo(x - r, cy);
+    g.closePath(); g.fill();
+    g.fillStyle = "#9e0b18";
+    g.beginPath();
+    g.moveTo(x, cy - r * 0.55); g.lineTo(x + r * 0.55, cy); g.lineTo(x, cy + r * 0.55); g.lineTo(x - r * 0.55, cy);
+    g.closePath(); g.fill();
+    g.fillStyle = "#ffd51e";
+    g.beginPath(); g.arc(x, cy, r * 0.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#fff1cf";
+    const tx = x + step / 2;
+    g.beginPath();
+    g.moveTo(tx - r * 0.5, cy - r * 0.8); g.lineTo(tx + r * 0.5, cy - r * 0.8); g.lineTo(tx, cy);
+    g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(tx - r * 0.5, cy + r * 0.8); g.lineTo(tx + r * 0.8 * 0.625, cy + r * 0.8); g.lineTo(tx, cy);
+    g.closePath(); g.fill();
+  }
+}
+
+function bandTexture() {
+  const tex = canvasTexture(1024, 96, (g) => drawBand(g, 1024, 96));
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+function rollSideTexture() {
+  // u = around the roll, v = along its length: red field, heritage bands
+  // near both ends like the reference roll.
+  return canvasTexture(512, 1024, (g) => {
+    g.fillStyle = "#8f0a16";
+    g.fillRect(0, 0, 512, 1024);
+    for (let i = 0; i < 7000; i++) {
+      g.fillStyle = Math.random() > 0.5 ? "rgba(255,180,150,.05)" : "rgba(40,0,5,.08)";
+      g.fillRect(Math.random() * 512, Math.random() * 1024, 2, 1);
+    }
+    g.strokeStyle = "rgba(255,241,207,.18)";
+    g.lineWidth = 1.4;
+    const s = 64;
+    for (let y = -1; y < 17; y++) for (let x = -1; x < 9; x++) {
+      const cx = x * s + (y % 2 ? s / 2 : 0), cy = y * s;
+      g.beginPath();
+      g.moveTo(cx, cy - s / 2); g.lineTo(cx + s / 2, cy); g.lineTo(cx, cy + s / 2); g.lineTo(cx - s / 2, cy);
+      g.closePath(); g.stroke();
+    }
+    const band = document.createElement("canvas");
+    band.width = 512; band.height = 72;
+    const bg = band.getContext("2d");
+    if (bg) {
+      // rotate the horizontal band so diamonds run around the roll
+      bg.save();
+      bg.translate(256, 36); bg.rotate(0); bg.translate(-256, -36);
+      drawBand(bg, 512, 72);
+      bg.restore();
+    }
+    g.drawImage(band, 0, 46);
+    g.drawImage(band, 0, 1024 - 118);
+  });
+}
+
+function rollCapTexture() {
+  return canvasTexture(512, 512, (g) => {
+    g.fillStyle = "#8f0a16";
+    g.fillRect(0, 0, 512, 512);
+    // spiral of rolled cloth
+    for (let r = 248; r > 18; r -= 17) {
+      g.strokeStyle = r % 34 < 17 ? "#a30d1a" : "#7d0a16";
+      g.lineWidth = 15;
+      g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke();
+    }
+    // diamond medallion at the core, like the reference roll end
+    const diamond = (r: number, fill: string) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(256, 256 - r); g.lineTo(256 + r, 256); g.lineTo(256, 256 + r); g.lineTo(256 - r, 256);
+      g.closePath(); g.fill();
+    };
+    diamond(120, "#fff1cf");
+    diamond(88, "#a30d1a");
+    diamond(52, "#ffd51e");
+    diamond(26, "#7d0a16");
+  });
+}
+
+function radialSprite(inner: string, outer: string) {
+  return canvasTexture(128, 128, (g) => {
+    const rad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    rad.addColorStop(0, inner);
+    rad.addColorStop(1, outer);
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 128, 128);
+  });
+}
+
+type DishObj = {
+  key: string;
+  item: SceneItem;
+  kind: "tray" | "cat";
+  group: THREE.Group;
+  spin: THREE.Group;
+  foodMat: THREE.MeshBasicMaterial;
+  baseMat: THREE.MeshStandardMaterial;
+  blob: THREE.Mesh;
+  blobMat: THREE.MeshBasicMaterial;
+  aoMat: THREE.MeshBasicMaterial;
+  nameMat: THREE.MeshStandardMaterial;
+  plateMat: THREE.MeshStandardMaterial;
+  trimMat: THREE.MeshStandardMaterial | null;
+  foodScale: number;
+  basePos: THREE.Vector3;
+  R: number;
+  flyAt: number; // scene-time when the drop starts
+  flyDur: number;
+  landed: boolean;
+  dim: number; // current dim factor 1 = lit
+  dimTarget: number;
+  labelEl: HTMLButtonElement | null;
+};
+
+type SceneApi = {
+  sync: () => void;
+  skipIntro: () => void;
+  panBy: (dyPx: number) => void;
+  dispose: () => void;
+};
+
+export function Scene3D(props: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const labelRefs = useRef(new Map<string, HTMLButtonElement>());
+  const apiRef = useRef<SceneApi | null>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const [fallback, setFallback] = useState(false);
+  const [introRunning, setIntroRunning] = useState(!props.reduced);
+  const [panned, setPanned] = useState(false);
+  const dragRef = useRef<{ y: number; moved: number } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const mode = props.selected ? "detail" : props.categoryItems ? "category" : "full";
+  const labelItems: { key: string; item: SceneItem; kind: "tray" | "cat" }[] = [
+    ...props.trays.map((item) => ({ key: `tray-${item.id}`, item, kind: "tray" as const })),
+    ...(props.categoryItems ?? []).map((item) => ({ key: `cat-${item.id}`, item, kind: "cat" as const })),
+  ];
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let api: SceneApi | null = null;
+    try {
+      api = buildScene(host, propsRef, labelRefs.current, {
+        onIntroDone: () => { setIntroRunning(false); propsRef.current.onIntroDone(); },
+      });
+    } catch {
+      setFallback(true);
+      propsRef.current.onFallback();
+      return;
+    }
+    apiRef.current = api;
+    api.sync();
+    if (propsRef.current.reduced) setIntroRunning(false);
+    return () => { api?.dispose(); apiRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const traysKey = props.trays.map((t) => t.id).join(",");
+  const catKey = props.categoryItems ? props.categoryItems.map((t) => t.id).join(",") : "full";
+  useEffect(() => { apiRef.current?.sync(); },
+    [traysKey, catKey, props.categoryId, props.selected?.id, props.detailImg]);
+  useEffect(() => {
+    if (props.skipSignal > 0) { apiRef.current?.skipIntro(); setIntroRunning(false); }
+  }, [props.skipSignal]);
+
+  if (fallback) {
+    const items = props.categoryItems ?? props.trays;
+    return (
+      <div className="carpet-cloth absolute inset-0 overflow-y-auto px-4 pt-5 pb-6">
+        <div className="mx-auto grid max-w-3xl grid-cols-3 gap-x-3 gap-y-6">
+          {items.map((item) => (
+            <button key={item.id} type="button" disabled={!item.available}
+              onClick={() => props.onSelectItem(item.id)}
+              aria-label={`${item.name} — ${num(item.price)} ج.م`}
+              className="flex min-w-0 flex-col items-center">
+              <img src={item.img} alt="" className="dish-cutout aspect-square w-full object-contain" />
+              <span className="mt-1 text-[12px] leading-4 font-extrabold text-balance text-[#ffd51e]">{item.name}</span>
+              <span className="text-[15px] font-black text-[#fffaf0]">{num(item.price)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const panEnabled = mode === "category" && (props.categoryItems?.length ?? 0) > 12;
+  return (
+    <div
+      ref={hostRef}
+      className="absolute inset-0 overflow-hidden"
+      style={{ touchAction: panEnabled ? "none" : "pan-y" }}
+      onPointerDown={(e) => {
+        if (!panEnabled) return;
+        dragRef.current = { y: e.clientY, moved: 0 };
+      }}
+      onPointerMove={(e) => {
+        const drag = dragRef.current;
+        if (!drag || !panEnabled) return;
+        const dy = e.clientY - drag.y;
+        drag.y = e.clientY;
+        drag.moved += Math.abs(dy);
+        if (drag.moved > 6) { suppressClickRef.current = true; setPanned(true); }
+        apiRef.current?.panBy(dy);
+      }}
+      onPointerUp={() => {
+        dragRef.current = null;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 60);
+      }}
+      onPointerCancel={() => { dragRef.current = null; }}
+      onWheel={(e) => { if (panEnabled) { apiRef.current?.panBy(-e.deltaY * 0.6); setPanned(true); } }}
+      onClickCapture={(e) => {
+        if (suppressClickRef.current) { e.preventDefault(); e.stopPropagation(); }
+      }}
+    >
+      {labelItems.map(({ key, item, kind }) => (
+        <button
+          key={key}
+          ref={(el) => {
+            if (el) labelRefs.current.set(key, el);
+            else labelRefs.current.delete(key);
+          }}
+          type="button"
+          disabled={!item.available}
+          onClick={() => props.onSelectItem(item.id)}
+          aria-label={`${item.name} — ${num(item.price)} ج.م${item.available ? " — دوس للتفاصيل" : " — غير متوفر حاليًا"}`}
+          className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
+          style={{ opacity: 0, pointerEvents: "none" }}
+        >
+          <span
+            className={`block w-full px-0.5 text-center font-extrabold text-balance text-[#ffd51e] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
+              kind === "tray" ? "text-[11px] leading-[13px] whitespace-nowrap sm:text-[15px] sm:leading-[18px]"
+                : "text-[11px] leading-[13.5px] sm:text-[12.5px] sm:leading-[15px]"}`}
+          >
+            {item.name}
+          </span>
+          <span className={`block font-black text-[#fffaf0] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
+            kind === "tray" ? "text-[14px] leading-[16px] sm:text-[19px]" : "text-[13.5px] leading-[16px]"}`}>
+            {item.available ? num(item.price) : "غير متوفر"}
+          </span>
+        </button>
+      ))}
+      {introRunning && (
+        <button type="button"
+          onClick={() => { apiRef.current?.skipIntro(); setIntroRunning(false); }}
+          className="absolute bottom-3 left-3 z-20 rounded-md bg-[#1c0708]/60 px-3 py-1.5 text-xs font-bold text-[#fff1cf] backdrop-blur">
+          تخطي الافتتاحية
+        </button>
+      )}
+      {panEnabled && !panned && (
+        <p className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] backdrop-blur">
+          اسحب لفوق وتحت عشان تشوف باقي الأطباق
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------- the scene itself ----------
+function buildScene(
+  host: HTMLDivElement,
+  propsRef: React.RefObject<Props>,
+  labelRefs: Map<string, HTMLButtonElement>,
+  hooks: { onIntroDone: () => void },
+): SceneApi {
+  const reduced = propsRef.current.reduced;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  // Software WebGL (audit/old devices) gets the light path: no shadows,
+  // pixel ratio 1 — the scene still renders, just cheaper.
+  let softwareGL = false;
+  try {
+    const test = document.createElement("canvas").getContext("webgl2");
+    const ext = test?.getExtension("WEBGL_debug_renderer_info");
+    const rendererName = ext && test ? String(test.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+    softwareGL = /swiftshader|llvmpipe|software/i.test(rendererName);
+    test?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch { softwareGL = false; }
+  const weak = softwareGL || (navigator.hardwareConcurrency ?? 4) <= 2 || (nav.deviceMemory ?? 4) <= 2;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: !weak, powerPreference: "high-performance" });
+  renderer.setPixelRatio(weak || reduced ? 1 : Math.min(window.devicePixelRatio, 1.6));
+  renderer.shadowMap.enabled = !weak;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.localClippingEnabled = true;
+  // one palette, close to the reference: vivid red carpet, near-black
+  // floor, cream/white text, bright yellow accents, silver trays
+  renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;filter:saturate(1.12) contrast(1.04)";
+  renderer.domElement.setAttribute("aria-hidden", "true");
+  host.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x170607);
+  scene.fog = new THREE.Fog(0x170607, 58, 130);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 190);
+
+  const pmrem = weak ? null : new THREE.PMREMGenerator(renderer);
+  if (pmrem) scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  // lights: a bright side key so the deep silver tray walls, rolled rims
+  // and heaped food throw a readable shadow across the red cloth; a white
+  // back-rim separates the metal edge from the carpet
+  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5c0a12, 0.42));
+  const key = new THREE.DirectionalLight(0xfff1d6, 2.05);
+  key.position.set(10, 11, 6);
+  key.castShadow = !weak;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -26; key.shadow.camera.right = 26;
+  key.shadow.camera.top = 16; key.shadow.camera.bottom = -16;
+  key.shadow.camera.near = 2; key.shadow.camera.far = 50;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  key.target.position.set(2, 0, 0);
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+  rim.position.set(-10, 7, -13);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xfff6e6, 0.3);
+  fill.position.set(-4, 8, 16);
+  scene.add(fill);
+  const glow = new THREE.PointLight(0xffd51e, 7, 40, 1.8);
+  glow.position.set(0, 6.5, 3);
+  scene.add(glow);
+
+  // dark floor fading into the void
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(70, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x1c0708, roughness: 1, metalness: 0 }),
+  );
+  floor.position.y = -0.04;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // the wide patterned carpet: field + heritage diamond bands on its edges.
+  // It runs far back so category regions live along it like the video.
+  const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -100);
+  const carpetMats: THREE.Material[] = [];
+  const fieldTex = carpetFieldTexture();
+  fieldTex.wrapS = fieldTex.wrapT = THREE.RepeatWrapping;
+  fieldTex.repeat.set(18, 4.4);
+  // Deep rich red cloth (owner: «أحمر صريح غني أو اسمر، مش وردي فاتح»):
+  // a dark red field with only a whisper of emissive, so the lights
+  // render it a true deep red like the reference — never pink or pale —
+  // while shadows still fall across it.
+  const fieldMat = new THREE.MeshStandardMaterial({
+    map: fieldTex, emissive: 0xffffff, emissiveMap: fieldTex, emissiveIntensity: 0.16,
+    roughness: 0.96, metalness: 0, envMapIntensity: 0.22, clippingPlanes: [clipPlane], clipShadows: true,
+  });
+  carpetMats.push(fieldMat);
+  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(44, 10.2).rotateX(-Math.PI / 2), fieldMat);
+  carpet.position.set(12.5, 0, 0);
+  carpet.receiveShadow = true;
+  scene.add(carpet);
+
+  const bandTex = bandTexture();
+  const mkBand = (w: number, d: number, x: number, z: number, repeat: number, rotated: boolean) => {
+    const tex = bandTex.clone();
+    tex.needsUpdate = true;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (rotated) { tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2; tex.repeat.set(repeat, 1); }
+    else tex.repeat.set(repeat, 1);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18,
+      roughness: 0.92, metalness: 0, envMapIntensity: 0.22, clippingPlanes: [clipPlane], clipShadows: true,
+    });
+    carpetMats.push(mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
+    mesh.position.set(x, 0.012, z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  };
+  mkBand(44, 0.66, 12.5, 4.77, 24, false);     // front edge (toward viewer)
+  mkBand(44, 0.66, 12.5, -4.77, 24, false);    // far edge
+  mkBand(0.66, 10.2, -9.17, 0, 6, true);       // sides
+  mkBand(0.66, 10.2, 34.17, 0, 6, true);
+
+  // cloth thickness: a dark skirt under the carpet's front edge so the
+  // tilted sofra reads as fabric lying on the floor, not a flat poster
+  const skirtMat = new THREE.MeshStandardMaterial({
+    color: 0x4d060e, roughness: 1, metalness: 0, clippingPlanes: [clipPlane], clipShadows: true,
+  });
+  carpetMats.push(skirtMat);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 0.12), skirtMat);
+  skirt.position.set(12.5, -0.08, 5.12);
+  scene.add(skirt);
+
+  // the unrolling carpet roll: a real cylinder with patterned side + end caps
+  const rollDir = new THREE.Vector3(-1, 0, 0); // travel: right -> left, carpet spreads across the width
+  const rollAxis = new THREE.Vector3(0, 0, 1);
+  const rollGroup = new THREE.Group();
+  rollGroup.rotation.y = Math.atan2(rollAxis.x, rollAxis.z);
+  const rollSpin = new THREE.Group();
+  rollGroup.add(rollSpin);
+  const rollSide = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 1, 10.6, 56, 1, true).rotateX(Math.PI / 2),
+    (() => {
+      const t = rollSideTexture(); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
+      return new THREE.MeshStandardMaterial({
+        map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.18,
+        roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
+      });
+    })(),
+  );
+  rollSide.castShadow = true;
+  rollSpin.add(rollSide);
+  const capTex = rollCapTexture();
+  for (const side of [1, -1]) {
+    const cap = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 48),
+      new THREE.MeshStandardMaterial({
+        map: capTex, emissive: 0xffffff, emissiveMap: capTex, emissiveIntensity: 0.18,
+        roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
+      }),
+    );
+    cap.position.z = side * 5.3;
+    if (side < 0) cap.rotation.y = Math.PI;
+    rollSpin.add(cap);
+  }
+  scene.add(rollGroup);
+
+  // The named trays are WIDE FLAT metal trays: a broad flat floor, a
+  // short rolled rim and the food spread across it — never a deep
+  // plate/bowl body. Total height is a fifth of the radius.
+  const profile = [
+    [0.0, 0.02], [0.55, 0.02], [0.72, 0.035], [0.92, 0.08], [1.03, 0.14],
+    [1.07, 0.185], [1.08, 0.205], [1.03, 0.215], [0.98, 0.175],
+    [0.9, 0.125], [0.6, 0.1], [0.0, 0.1],
+  ].map(([x, y]) => new THREE.Vector2(x ?? 0, y ?? 0));
+  const trayGeo = new THREE.LatheGeometry(profile, 64);
+  const rimGeo = new THREE.TorusGeometry(1.055, 0.034, 14, 72).rotateX(Math.PI / 2);
+  const footGeo = new THREE.TorusGeometry(0.6, 0.028, 10, 56).rotateX(Math.PI / 2);
+  // brushed aluminium: fine concentric streaks so the wall catches light
+  // in bands instead of reading as a flat grey disc
+  const metalTex = canvasTexture(512, 256, (g) => {
+    g.fillStyle = "#e8edf1";
+    g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 900; i++) {
+      const y = Math.random() * 256;
+      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,255,255,.20)" : "rgba(70,80,92,.18)";
+      g.lineWidth = Math.random() * 1.6 + 0.4;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + (Math.random() - 0.5) * 3); g.stroke();
+    }
+  });
+  metalTex.wrapS = metalTex.wrapT = THREE.RepeatWrapping;
+  metalTex.repeat.set(6, 2);
+  // Vessels for category dishes — the picture already shows the dish in
+  // its own plate/pot, so these lathe bodies tuck just under it and give
+  // it a real side wall, foot and shadow instead of a metal tray.
+  const lathe = (pts: [number, number][]) =>
+    new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 52);
+  const plateGeo2 = lathe([[0, .02], [.42, .02], [.5, .05], [.78, .07], [.93, .13], [.97, .17], [.93, .19], [.84, .15], [.55, .11], [0, .11]]);
+  const bowlGeo = lathe([[0, .03], [.38, .03], [.45, .08], [.72, .16], [.88, .32], [.92, .4], [.88, .42], [.8, .34], [.5, .26], [0, .26]]);
+  const clayGeo = lathe([[0, .03], [.5, .03], [.62, .08], [.85, .2], [.94, .36], [.96, .42], [.9, .44], [.82, .36], [.5, .3], [0, .3]]);
+  const potGeo = lathe([[0, .03], [.4, .03], [.6, .14], [.71, .38], [.69, .62], [.6, .78], [.62, .86], [.55, .88], [.51, .8], [.44, .66], [0, .66]]);
+  const panGeo = lathe([[0, .03], [.55, .03], [.8, .08], [.95, .2], [.98, .26], [.92, .27], [.8, .18], [.4, .14], [0, .14]]);
+  const panHandleGeo = new THREE.BoxGeometry(0.58, 0.055, 0.17);
+  const parchmentGeo = new THREE.CylinderGeometry(0.97, 1.0, 0.035, 44);
+  const VESSELS: Record<VesselKind, {
+    geo: THREE.BufferGeometry; color: number; roughness: number; metalness: number;
+    env: number; foodY: number; foodScale: number; aoY: number;
+  }> = {
+    tray:      { geo: trayGeo,      color: 0xffffff, roughness: 0.34, metalness: 0.62, env: 1.15, foodY: 0.165, foodScale: 1.08, aoY: 0.155 },
+    plate:     { geo: plateGeo2,    color: 0xfffaf2, roughness: 0.42, metalness: 0,    env: 0.3,  foodY: 0.17, foodScale: 1,    aoY: 0.165 },
+    bowl:      { geo: bowlGeo,      color: 0xf3e6d0, roughness: 0.5,  metalness: 0,    env: 0.3,  foodY: 0.36, foodScale: 0.97, aoY: 0.35 },
+    clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.38, foodScale: 0.98, aoY: 0.37 },
+    pot:       { geo: potGeo,       color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.74, foodScale: 0.8,  aoY: 0.7 },
+    pan:       { geo: panGeo,       color: 0x2e2320, roughness: 0.55, metalness: 0.6,  env: 0.5,  foodY: 0.22, foodScale: 0.98, aoY: 0.21 },
+    parchment: { geo: parchmentGeo, color: 0xe3d0aa, roughness: 0.92, metalness: 0,    env: 0.2,  foodY: 0.07, foodScale: 1,    aoY: 0.06 },
+  };
+  const aoGeo = new THREE.RingGeometry(0.76, 0.98, 48).rotateX(-Math.PI / 2);
+  // the food surface is a shallow dome, heaped above the rim, so side
+  // light shades across it and the mound reads with volume
+  const foodGeo = new THREE.PlaneGeometry(1, 1, 26, 26).rotateX(-Math.PI / 2);
+  {
+    const pos = foodGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const r2 = (x * x + z * z) / 0.25;
+      pos.setY(i, 0.3 * Math.pow(Math.max(0, 1 - r2), 0.75));
+    }
+    foodGeo.computeVertexNormals();
+  }
+  // trays: the food spreads almost flat across the wide floor
+  const trayFoodGeo = new THREE.PlaneGeometry(1, 1, 26, 26).rotateX(-Math.PI / 2);
+  {
+    const pos = trayFoodGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const r2 = (x * x + z * z) / 0.25;
+      pos.setY(i, 0.09 * Math.pow(Math.max(0, 1 - r2), 0.75));
+    }
+    trayFoodGeo.computeVertexNormals();
+  }
+  // contact shadow: dense core under the foot, soft falloff on the cloth
+  const blobTex = canvasTexture(256, 256, (g) => {
+    const rad = g.createRadialGradient(128, 128, 8, 128, 128, 126);
+    rad.addColorStop(0, "rgba(0,0,0,.72)");
+    rad.addColorStop(0.52, "rgba(0,0,0,.48)");
+    rad.addColorStop(0.8, "rgba(0,0,0,.2)");
+    rad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 256, 256);
+  });
+  const blobGeo = new THREE.PlaneGeometry(3.15, 3.15).rotateX(-Math.PI / 2);
+  // «حضرموت عنتر» engraved around the metal rim: the name four times
+  // around a transparent ring lying on the rim flange, dark-cut with a
+  // gold relief highlight; the copy at the front reads upright
+  const nameTex = canvasTexture(1024, 1024, (g) => {
+    g.clearRect(0, 0, 1024, 1024);
+    // dark bronze band around the rim flange, gold name engraved on it
+    g.beginPath();
+    g.arc(512, 512, 500, 0, Math.PI * 2);
+    g.arc(512, 512, 424, 0, Math.PI * 2, true);
+    g.fillStyle = "rgba(23,6,7,.55)";
+    g.fill();
+    g.beginPath();
+    g.arc(512, 512, 500, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,213,30,.85)";
+    g.lineWidth = 5;
+    g.stroke();
+    g.beginPath();
+    g.arc(512, 512, 424, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,213,30,.55)";
+    g.lineWidth = 4;
+    g.stroke();
+    g.font = '700 50px "Aref Ruqaa", "Cairo", serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 2 + (k * Math.PI) / 2;
+      const x = 512 + Math.cos(a) * 462, y = 512 + Math.sin(a) * 462;
+      g.save();
+      g.translate(x, y);
+      g.rotate(a - Math.PI / 2);
+      g.fillStyle = "rgba(20,10,0,.9)";
+      g.fillText("✦ حضرموت عنتر ✦", 0, 2.5);
+      g.fillStyle = "#ffd51e";
+      g.fillText("✦ حضرموت عنتر ✦", 0, 0);
+      g.restore();
+    }
+  });
+  const nameGeo = new THREE.RingGeometry(0.9, 1.08, 72).rotateX(-Math.PI / 2);
+  // a readable nameplate on the tray's front rim (the ring engraving alone
+  // is too small to read at sofra size): bronze pill, gold shop name
+  const plateTex = canvasTexture(640, 150, (g) => {
+    g.clearRect(0, 0, 640, 150);
+    const grad = g.createLinearGradient(0, 0, 0, 150);
+    grad.addColorStop(0, "#b51222");
+    grad.addColorStop(0.5, "#650812");
+    grad.addColorStop(1, "#3d050b");
+    g.beginPath();
+    g.roundRect(6, 6, 628, 138, 69);
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = "#ffd51e";
+    g.lineWidth = 6;
+    g.stroke();
+    g.font = '700 68px "Aref Ruqaa", "Cairo", serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "rgba(0,0,0,.85)";
+    g.fillText("✦ حضرموت عنتر ✦", 320, 80);
+    g.fillStyle = "#ffd51e";
+    g.fillText("✦ حضرموت عنتر ✦", 320, 76);
+  });
+  const plateGeo = new THREE.PlaneGeometry(0.98, 0.23);
+  let needsRender = true;
+  const texCache = new Map<string, THREE.Texture>();
+  const texLoader = new THREE.TextureLoader();
+  texLoader.setCrossOrigin("anonymous");
+
+  function loadFoodTexture(url: string, dish: DishObj) {
+    const apply = (tex: THREE.Texture) => {
+      dish.foodMat.map = tex;
+      dish.foodMat.color.set(0xffffff);
+      dish.foodMat.needsUpdate = true;
+      needsRender = true;
+      const img = tex.image as { width?: number; height?: number } | undefined;
+      const aspect = img?.width && img?.height ? img.width / img.height : 1;
+      const food = dish.spin.children.find((c) => c.name === "food");
+      if (food) food.scale.set(1.86 * dish.foodScale, 1, clamp(1.86 / aspect, 1.12, 2.3) * dish.foodScale);
+    };
+    const cached = texCache.get(url);
+    if (cached) { apply(cached); return; }
+    texLoader.load(url, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      texCache.set(url, tex);
+      apply(tex);
+    }, undefined, () => { /* keep the warm placeholder disc */ });
+  }
+
+  function makeDish(item: SceneItem, kind: "tray" | "cat", img: string): DishObj {
+    const group = new THREE.Group();
+    const spin = new THREE.Group();
+    group.add(spin);
+    // The metal tray (rolled rim + engraved shop name) belongs to the
+    // seven named trays only; every other dish gets its own vessel.
+    const vessel: VesselKind = kind === "tray" ? "tray" : (item.vessel ?? "plate");
+    const spec = VESSELS[vessel];
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: spec.color, roughness: spec.roughness, metalness: spec.metalness,
+      envMapIntensity: spec.env, transparent: true,
+      ...(vessel === "tray" ? { map: metalTex, bumpMap: metalTex, bumpScale: 0.6, emissive: 0x39414a, emissiveIntensity: 0.5 } : {}),
+    });
+    const base = new THREE.Mesh(spec.geo, baseMat);
+    if (vessel === "parchment") base.position.y = 0.018;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    spin.add(base);
+    let trimMat: THREE.MeshStandardMaterial | null = null;
+    if (vessel === "tray") {
+      // short rolled rim + low foot ring: a flat serving tray
+      const rimRing = new THREE.Mesh(rimGeo, baseMat);
+      rimRing.position.y = 0.205;
+      rimRing.castShadow = true;
+      spin.add(rimRing);
+      const foot = new THREE.Mesh(footGeo, baseMat);
+      foot.position.y = 0.03;
+      foot.castShadow = true;
+      spin.add(foot);
+    } else if (vessel === "pan") {
+      const handle = new THREE.Mesh(panHandleGeo, baseMat);
+      handle.position.set(1.22, 0.24, 0);
+      handle.rotation.z = 0.1;
+      handle.castShadow = true;
+      spin.add(handle);
+    }
+    // engraved shop name on the rim flange — trays only, never plates
+    const nameMat = new THREE.MeshStandardMaterial({
+      map: nameTex, transparent: true, roughness: 0.35, metalness: 0.55,
+      envMapIntensity: 0.7, depthWrite: false,
+    });
+    const nameRing = new THREE.Mesh(nameGeo, nameMat);
+    nameRing.position.y = 0.228;
+    nameRing.renderOrder = 2;
+    nameRing.visible = vessel === "tray";
+    spin.add(nameRing);
+    const plateMat = new THREE.MeshStandardMaterial({
+      map: plateTex, transparent: true, roughness: 0.4, metalness: 0.45,
+      envMapIntensity: 0.6, side: THREE.DoubleSide, depthWrite: false,
+    });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.position.set(0, 0.14, 1.03);
+    plate.rotation.x = -0.14;
+    plate.renderOrder = 3;
+    plate.visible = vessel === "tray";
+    spin.add(plate);
+    // ambient occlusion ring where the food meets the vessel wall
+    const aoMat = new THREE.MeshBasicMaterial({
+      color: 0x1a0503, transparent: true, opacity: 0.3, depthWrite: false,
+    });
+    const ao = new THREE.Mesh(aoGeo, aoMat);
+    ao.position.y = spec.aoY;
+    ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 1.0 : 1);
+    ao.renderOrder = 1;
+    spin.add(ao);
+    // The food picture renders unlit with tone mapping off, so its
+    // colours are exactly the picture's own — the same vivid colours
+    // the identical images show as plain <img> in «شكّل صنيتك» below.
+    // Scene lights washed the grilled meat/rice pale; the metal tray
+    // body, rim and shadows stay fully lit 3D around it. Dimming still
+    // works through the material colour multiplier.
+    const foodMat = new THREE.MeshBasicMaterial({
+      color: 0x9a6535, transparent: true, alphaTest: 0.45,
+      side: THREE.DoubleSide, toneMapped: false, fog: false,
+    });
+    const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : foodGeo, foodMat);
+    food.name = "food";
+    food.position.y = spec.foodY;
+    food.scale.set(1.86 * spec.foodScale, 1, 1.86 * spec.foodScale);
+    food.castShadow = true;
+    food.receiveShadow = true;
+    spin.add(food);
+    const blobMat = new THREE.MeshBasicMaterial({
+      map: blobTex, transparent: true, depthWrite: false,
+    });
+    const blob = new THREE.Mesh(blobGeo, blobMat);
+    // shadow falls away from the side key, slightly elliptical
+    blob.position.set(-0.18, 0.015, -0.1);
+    blob.scale.set(1.1, 1, 0.94);
+    blob.renderOrder = 1;
+    group.add(blob);
+    scene.add(group);
+    const dish: DishObj = {
+      key: `${kind}-${item.id}`, item, kind, group, spin, foodMat, baseMat,
+      blob, blobMat, aoMat, nameMat, plateMat, trimMat, foodScale: spec.foodScale,
+      basePos: new THREE.Vector3(), R: 1, flyAt: 0, flyDur: 0.9, landed: false,
+      dim: 1, dimTarget: 1, labelEl: null,
+    };
+    loadFoodTexture(img, dish);
+    return dish;
+  }
+  function disposeDish(dish: DishObj) {
+    scene.remove(dish.group);
+    dish.foodMat.dispose();
+    dish.baseMat.dispose();
+    dish.nameMat.dispose();
+    dish.plateMat.dispose();
+    dish.trimMat?.dispose();
+    dish.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.name === "" && m.material instanceof THREE.MeshBasicMaterial) m.material.dispose();
+    });
+  }
+
+  // spark bursts when a dish lands
+  const sparkTex = radialSprite("rgba(255,240,170,1)", "rgba(255,160,40,0)");
+  type Burst = { points: THREE.Points; vel: Float32Array; life: number };
+  const bursts: Burst[] = [];
+  function spawnSparks(pos: THREE.Vector3, R: number) {
+    if (reduced) return;
+    const n = 42;
+    const positions = new Float32Array(n * 3);
+    const vel = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const r = R * (0.75 + Math.random() * 0.3);
+      positions[i * 3] = pos.x + Math.cos(a) * r;
+      positions[i * 3 + 1] = 0.16;
+      positions[i * 3 + 2] = pos.z + Math.sin(a) * r;
+      vel[i * 3] = Math.cos(a) * (0.7 + Math.random() * 1.1);
+      vel[i * 3 + 1] = 1.6 + Math.random() * 1.8;
+      vel[i * 3 + 2] = Math.sin(a) * (0.7 + Math.random() * 1.1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      map: sparkTex, size: 0.34, transparent: true, opacity: 1,
+      depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcf6e,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.renderOrder = 5;
+    scene.add(points);
+    bursts.push({ points, vel, life: 0 });
+  }
+
+  // steam sprites for the focused dish
+  const steamTex = radialSprite("rgba(255,252,245,.85)", "rgba(255,252,245,0)");
+  const steam: THREE.Sprite[] = [];
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: steamTex, transparent: true, opacity: 0, depthWrite: false,
+    }));
+    sp.visible = false;
+    sp.renderOrder = 6;
+    scene.add(sp);
+    steam.push(sp);
+  }
+
+  // ---- state ----
+  const trays = new Map<number, DishObj>();
+  const catDishes = new Map<number, DishObj>();
+  let detail: { dish: DishObj; startPos: THREE.Vector3; startR: number; t: number; img: string } | null = null;
+  let time = 0;
+  const UNROLL = 0.95;
+  let introDone = reduced;
+  let introNotified = false;
+  let lastCategoryId: number | null = null;
+  let panX = 0, panTargetX = 0, panMin = 0, panMax = 0;
+  let gridCols = 3, gridPitchX = 3.15;
+  const camPos = new THREE.Vector3(0, 16, 22);
+  const camTarget = new THREE.Vector3(0, 0, 2);
+  let camInit = false;
+  let viewW = 1, viewH = 1;
+
+  // rows spread deeper apart so, at the tilted camera angle, the back
+  // row's names clear both their own tray and the front row's rims
+  const TRAY_LAYOUT = [
+    { x: -5.05, z: -3.25, R: 1.3 }, { x: -1.68, z: -3.25, R: 1.3 },
+    { x: 1.68, z: -3.25, R: 1.3 }, { x: 5.05, z: -3.25, R: 1.3 },
+    { x: -3.6, z: 2.2, R: 1.5 }, { x: 0, z: 2.2, R: 1.5 }, { x: 3.6, z: 2.2, R: 1.5 },
+  ];
+
+  function layoutCategory(items: SceneItem[]) {
+    const count = items.length;
+    gridCols = count <= 2 ? 2 : count <= 12 ? 3 : 4;
+    gridPitchX = 3.05;
+    const R = gridCols === 2 ? 1.42 : gridCols === 3 ? 1.2 : 0.94;
+    const pitchZ = gridCols === 2 ? 3.4 : gridCols === 3 ? 3.05 : 2.45;
+    const row0X = 11.8;
+    const rows = Math.max(1, Math.ceil(count / gridCols));
+    items.forEach((item, i) => {
+      const row = Math.floor(i / gridCols);
+      const col = i % gridCols;
+      const inRow = Math.min(gridCols, count - row * gridCols);
+      // first item top-right of its block; reading runs down each column,
+      // then advances along the carpet (+x) like the reference sofra
+      const x = row0X + row * gridPitchX;
+      const z = (col - (inRow - 1) / 2) * pitchZ;
+      let dish = catDishes.get(item.id);
+      if (!dish) {
+        dish = makeDish(item, "cat", item.img);
+        dish.flyAt = reduced ? -1 : time + Math.min(i, 22) * 0.045;
+        dish.flyDur = 0.8;
+        dish.group.position.set(x, 6, z);
+        catDishes.set(item.id, dish);
+      }
+      dish.item = item;
+      dish.R = R;
+      dish.basePos.set(x, 0, z);
+      dish.group.scale.setScalar(R);
+    });
+    for (const [id, dish] of [...catDishes]) {
+      if (!items.some((i) => i.id === id)) { disposeDish(dish); catDishes.delete(id); }
+    }
+    const lastRowX = row0X + (rows - 1) * gridPitchX;
+    const centerX = row0X + ((rows - 1) / 2) * gridPitchX;
+    panMin = rows <= 4 ? centerX : row0X + 1.55 * gridPitchX;
+    panMax = rows <= 4 ? centerX : Math.max(panMin, lastRowX - 1.55 * gridPitchX);
+    panTargetX = clamp(panTargetX, panMin, panMax);
+    if (lastCategoryId !== propsRef.current.categoryId) panTargetX = panMin;
+    panX = clamp(panX, panMin - 4, panMax + 4);
+  }
+
+  function sync() {
+    needsRender = true;
+    const p = propsRef.current;
+    // trays (full sofra)
+    p.trays.forEach((item, i) => {
+      const slot = TRAY_LAYOUT[i] ?? { x: 0, z: 2, R: 1.2 };
+      let dish = trays.get(item.id);
+      if (!dish) {
+        dish = makeDish(item, "tray", item.img);
+        dish.flyAt = reduced ? -1 : UNROLL + i * 0.05;
+        dish.flyDur = 0.6;
+        trays.set(item.id, dish);
+      }
+      dish.item = item;
+      dish.R = slot.R;
+      dish.basePos.set(slot.x, 0, slot.z);
+      dish.group.scale.setScalar(slot.R);
+      if (reduced || introDone) dish.group.position.copy(dish.basePos);
+    });
+    for (const [id, dish] of [...trays]) {
+      if (!p.trays.some((t) => t.id === id)) { disposeDish(dish); trays.delete(id); }
+    }
+    // category region
+    if (p.categoryItems) layoutCategory(p.categoryItems);
+    else {
+      for (const dish of catDishes.values()) disposeDish(dish);
+      catDishes.clear();
+    }
+    lastCategoryId = p.categoryId;
+    // detail dish
+    const sel = p.selected;
+    if (!sel) {
+      if (detail) { disposeDish(detail.dish); detail = null; }
+    } else if (!detail || detail.dish.item.id !== sel.id) {
+      if (detail) disposeDish(detail.dish);
+      const source = trays.get(sel.id) ?? catDishes.get(sel.id);
+      const dish = makeDish(sel, "cat", p.detailImg ?? sel.img);
+      dish.landed = true;
+      dish.blob.visible = false; // it floats tilted; no cloth shadow under it
+      const startPos = source ? source.group.position.clone() : new THREE.Vector3(0, 0.4, 2);
+      const startR = source ? source.R : 1.2;
+      dish.group.position.copy(startPos);
+      dish.group.scale.setScalar(startR);
+      detail = { dish, startPos, startR, t: reduced ? 1 : 0, img: p.detailImg ?? sel.img };
+    } else {
+      const img = p.detailImg ?? sel.img;
+      if (detail.img !== img) { detail.img = img; loadFoodTexture(img, detail.dish); }
+      detail.dish.item = sel;
+    }
+    // dim targets: the rest of the sofra dims behind category / detail
+    const mode = sel ? "detail" : p.categoryItems ? "category" : "full";
+    for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.32 : 0.38;
+    for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.38 : 1;
+  }
+
+  function skipIntro() {
+    if (introDone) return;
+    introDone = true;
+    rollGroup.visible = false;
+    clipPlane.constant = 1000;
+    for (const dish of trays.values()) {
+      dish.landed = true;
+      dish.group.position.copy(dish.basePos);
+      dish.spin.rotation.y = 0;
+      dish.group.rotation.x = 0;
+    }
+    if (!introNotified) { introNotified = true; hooks.onIntroDone(); }
+  }
+  if (reduced) { rollGroup.visible = false; clipPlane.constant = 1000; }
+
+  function desiredCamera() {
+    const p = propsRef.current;
+    const aspect = viewW / Math.max(1, viewH);
+    const portrait = aspect < 0.85;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const fit = (width: number, halfH: number) =>
+      Math.max(width / 2 / (tanHalf * aspect), halfH / tanHalf);
+    let target: THREE.Vector3, dist: number, elevDeg: number;
+    if (p.selected && detail) {
+      const srcX = clamp(detail.startPos.x, -4, 18);
+      target = new THREE.Vector3(srcX + 1.55, 0.55, 0.7);
+      dist = fit(8.6, portrait ? 3.0 : 3.6);
+      elevDeg = 50;
+    } else if (p.categoryItems) {
+      target = new THREE.Vector3(panX, 0, 1.45);
+      dist = fit(12.4, portrait ? 3.6 : 4.4);
+      elevDeg = portrait ? 55 : 50;
+    } else {
+      target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
+      // on wide screens the trays spread along the strip (see frame())
+      // tilted like the video (50°) so the carpet foreshortens into a
+      // trapezoid and the tray walls/shadows show, not a top-down plan
+      dist = fit(12.9 * clamp(aspect / 1.35, 1, 1.42), 4.35);
+      elevDeg = 47;
+      if (!introDone) {
+        const t = easeInOut(clamp(time / UNROLL, 0, 1));
+        const introTarget = new THREE.Vector3(1.6, 0.9, 0.4);
+        target.lerpVectors(introTarget, target, t);
+        dist = lerp(fit(10.4, 3.4), dist, t);
+        elevDeg = lerp(40, elevDeg, t);
+      }
+    }
+    const elev = THREE.MathUtils.degToRad(elevDeg);
+    const pos = new THREE.Vector3(
+      target.x, target.y + Math.sin(elev) * dist, target.z + Math.cos(elev) * dist,
+    );
+    if (!introDone && !p.selected && !p.categoryItems) {
+      pos.x += lerp(2.6, 0, easeInOut(clamp(time / UNROLL, 0, 1)));
+    }
+    return { pos, target, dist, aspect, tanHalf };
+  }
+
+  const projV = new THREE.Vector3();
+  function project(x: number, y: number, z: number) {
+    projV.set(x, y, z).project(camera);
+    return {
+      x: ((projV.x + 1) / 2) * viewW,
+      y: ((1 - projV.y) / 2) * viewH,
+      behind: projV.z > 1,
+    };
+  }
+
+  function updateDish(dish: DishObj, dt: number, mode: string) {
+    const p = clamp((time - dish.flyAt) / dish.flyDur, 0, 1);
+    if (p <= 0 && !reduced) {
+      dish.group.visible = false;
+    } else {
+      dish.group.visible = true;
+      if (p < 1 && !reduced) {
+        const e = easeOut(p);
+        dish.group.position.set(
+          dish.basePos.x + (1 - e) * Math.sign(dish.basePos.x || 1) * 1.7,
+          Math.max(-0.04, (1 - easeOutBack(p)) * 6.2),
+          dish.basePos.z - (1 - e) * 1.4,
+        );
+        dish.spin.rotation.y = (1 - e) * 2.6;
+        dish.group.rotation.x = (1 - p) * 0.45;
+      } else {
+        if (!dish.landed) {
+          dish.landed = true;
+          spawnSparks(dish.basePos, dish.R);
+        }
+        const k = reduced ? 1 : 1 - Math.exp(-dt * 5);
+        dish.group.position.lerp(dish.basePos, k);
+        dish.spin.rotation.y *= Math.exp(-dt * 6);
+        dish.group.rotation.x *= Math.exp(-dt * 6);
+      }
+    }
+    // dimming
+    dish.dim += (dish.dimTarget - dish.dim) * (reduced ? 1 : 1 - Math.exp(-dt * 4));
+    const avail = dish.item.available ? 1 : 0.55;
+    const lit = dish.dim * avail;
+    if (dish.foodMat.map) dish.foodMat.color.setScalar(Math.max(0.1, lit));
+    dish.foodMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
+    dish.baseMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
+    const ghost = dish.dim < 0.6;
+    dish.foodMat.depthWrite = !ghost;
+    dish.baseMat.depthWrite = !ghost;
+    dish.aoMat.opacity = 0.3 * clamp(dish.dim * 1.6, 0.22, 1);
+    dish.nameMat.opacity = clamp(dish.dim * 1.5, 0.2, 1);
+    dish.plateMat.opacity = clamp(dish.dim * 1.5, 0.2, 1);
+    if (dish.trimMat) dish.trimMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
+    // contact shadow stays glued to the cloth while the tray flies in:
+    // counter the group's height, spread and fade as it rises
+    const hgt = Math.max(0, dish.group.position.y);
+    const gs = Math.max(0.2, dish.group.scale.x);
+    dish.blob.position.y = (0.015 - hgt) / gs;
+    const spread = 1 + Math.min(0.55, hgt * 0.09);
+    dish.blob.scale.set(1.1 * spread, 1, 0.94 * spread);
+    dish.blobMat.opacity = clamp(dish.dim * 1.5, 0.2, 1) / (1 + hgt * 0.55);
+    // HTML label projected from the dish
+    const el = labelRefs.get(dish.key);
+    if (!el) return;
+    const kindVisible = (dish.kind === "tray" && mode === "full") || (dish.kind === "cat" && mode === "category");
+    const fade = kindVisible ? clamp((p - 0.15) / 0.45, 0, 1) : 0;
+    if (fade <= 0 || !dish.group.visible) {
+      if (el.style.opacity !== "0") { el.style.opacity = "0"; el.style.pointerEvents = "none"; }
+      return;
+    }
+    const pos = dish.group.position;
+    const center = project(pos.x, 0.3, pos.z);
+    const edge = project(pos.x + dish.R, 0.1, pos.z);
+    const front = project(pos.x, 0.1, pos.z + dish.R);
+    const back = project(pos.x, 0.1, pos.z - dish.R);
+    // tray names get a wider box than the tray so they sit on one line
+    // with a clear gap under the rim instead of wrapping onto the tray
+    const widthPx = Math.max(62, Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.22 : 1.06));
+    const dishH = Math.abs(front.y - back.y);
+    const labelH = dish.kind === "tray" ? (viewW > 700 ? 42 : 40) : 42;
+    const h = dishH + labelH;
+    const cx = center.x, cy = center.y + labelH / 2;
+    const offscreen = center.behind || cx < -90 || cx > viewW + 90 || cy < -70 || cy > viewH + 70;
+    el.style.width = `${widthPx.toFixed(0)}px`;
+    el.style.height = `${h.toFixed(0)}px`;
+    el.style.transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px)`;
+    el.style.opacity = offscreen ? "0" : fade.toFixed(2);
+    el.style.pointerEvents = !offscreen && fade > 0.6 && dish.item.available ? "auto" : "none";
+  }
+
+  let raf = 0;
+  let last = performance.now();
+  let onScreen = true;
+  const io = new IntersectionObserver((entries) => {
+    onScreen = entries.some((e) => e.isIntersecting);
+  });
+  io.observe(host);
+  const ro = new ResizeObserver(() => {
+    const r = host.getBoundingClientRect();
+    viewW = Math.max(1, r.width); viewH = Math.max(1, r.height);
+    renderer.setSize(viewW, viewH, false);
+    camera.aspect = viewW / viewH;
+    camera.updateProjectionMatrix();
+    needsRender = true;
+  });
+  ro.observe(host);
+
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0, 0.5);
+    last = now;
+    if (!onScreen || document.hidden) return;
+    time += dt;
+    const p = propsRef.current;
+    const mode = p.selected ? "detail" : p.categoryItems ? "category" : "full";
+
+    // intro: the roll travels and thins, cloth revealed behind its seam
+    if (!introDone) {
+      const t = clamp(time / UNROLL, 0, 1);
+      const e = easeInOut(t);
+      const seam = new THREE.Vector3(9.6, 0, 0).addScaledVector(rollDir, e * 19.4);
+      const radius = lerp(2.85, 0.45, e);
+      rollGroup.position.copy(seam)
+        .addScaledVector(rollDir, radius * 0.32)
+        .add(new THREE.Vector3(0, radius * 0.96, 0));
+      rollSpin.scale.set(radius, radius, 1);
+      rollSpin.rotation.z = (e * 19.4) / Math.max(0.8, radius) * 0.62;
+      clipPlane.normal.copy(rollDir).negate();
+      clipPlane.constant = rollDir.dot(seam) - 0.3;
+      if (t >= 1) {
+        rollGroup.visible = false;
+        clipPlane.constant = 1000;
+        introDone = true;
+      }
+    }
+    if (introDone && !introNotified) {
+      const lastFly = UNROLL + 6 * 0.05 + 0.6;
+      if (reduced || time >= lastFly || mode !== "full") {
+        introNotified = true;
+        hooks.onIntroDone();
+      }
+    }
+
+    // pan smoothing
+    panX += (panTargetX - panX) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
+
+    // camera
+    const want = desiredCamera();
+    if (!camInit || reduced) {
+      camPos.copy(want.pos); camTarget.copy(want.target); camInit = true;
+    } else {
+      const k = 1 - Math.exp(-dt * (introDone ? 2.7 : 5));
+      camPos.lerp(want.pos, k);
+      camTarget.lerp(want.target, k);
+    }
+    camera.position.copy(camPos);
+    camera.lookAt(camTarget);
+    glow.position.set(camTarget.x, 6.5, camTarget.z + 1);
+
+    const spread = mode === "full" ? clamp(want.aspect / 1.35, 1, 1.42) : 1;
+    [...trays.values()].forEach((dish, i) => {
+      const slot = TRAY_LAYOUT[i];
+      if (!slot) return;
+      dish.basePos.set(slot.x * spread, 0, slot.z);
+      dish.R = slot.R * clamp(spread, 1, 1.12);
+      const cur = dish.group.scale.x;
+      dish.group.scale.setScalar(reduced ? dish.R : cur + (dish.R - cur) * (1 - Math.exp(-dt * 5)));
+    });
+    for (const dish of trays.values()) updateDish(dish, dt, mode);
+    for (const dish of catDishes.values()) updateDish(dish, dt, mode);
+
+    // detail dish: spins up to its side of the screen, steaming
+    if (detail) {
+      const d = detail;
+      d.t = clamp(d.t + dt / 1.15, 0, 1);
+      const e = easeInOut(d.t);
+      const halfW = want.tanHalf * want.aspect * want.dist;
+      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, 1.3, want.target.z + 1.15);
+      const pos = d.startPos.clone().lerp(anchor, e);
+      pos.y += Math.sin(e * Math.PI) * 1.15;
+      if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.07;
+      d.dish.group.position.copy(pos);
+      d.dish.group.scale.setScalar(lerp(d.startR, 1.95, e));
+      d.dish.group.rotation.x = e * 0.92 + (d.t >= 1 && !reduced ? Math.sin(time * 0.9) * 0.03 : 0);
+      d.dish.spin.rotation.y = e * Math.PI * 2 + (d.t >= 1 && !reduced ? Math.sin(time * 0.7) * 0.16 : 0);
+      d.dish.dim = 1;
+      if (d.dish.foodMat.map) d.dish.foodMat.color.setScalar(1);
+      d.dish.foodMat.opacity = 1;
+      d.dish.baseMat.opacity = 1;
+      d.dish.aoMat.opacity = 0.3;
+      d.dish.nameMat.opacity = 1;
+      d.dish.plateMat.opacity = 1;
+      if (d.dish.trimMat) d.dish.trimMat.opacity = 1;
+      // steam
+      steam.forEach((sp, i) => {
+        const cycle = reduced ? 0 : (time * 0.32 + i / steam.length) % 1;
+        sp.visible = !reduced && d.t > 0.55;
+        if (!sp.visible) return;
+        const a = (i * 2.399) % (Math.PI * 2);
+        sp.position.set(
+          pos.x + Math.cos(a) * 0.85 + Math.sin(time * 1.3 + i) * 0.22 * cycle,
+          pos.y + 0.75 + cycle * 2.5,
+          pos.z + Math.sin(a) * 0.5,
+        );
+        const s = 0.85 + cycle * 1.9;
+        sp.scale.set(s, s * 1.25, 1);
+        (sp.material as THREE.SpriteMaterial).opacity = 0.3 * Math.sin(cycle * Math.PI) * clamp((d.t - 0.55) / 0.45, 0, 1);
+      });
+    } else {
+      for (const sp of steam) sp.visible = false;
+    }
+
+    // sparks
+    const sparkDt = Math.min(dt, 0.05);
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      if (!b) continue;
+      b.life += sparkDt;
+      const attr = b.points.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      for (let j = 0; j < arr.length; j += 3) {
+        b.vel[j + 1] = (b.vel[j + 1] ?? 0) - 5.2 * sparkDt;
+        arr[j] = (arr[j] ?? 0) + (b.vel[j] ?? 0) * sparkDt;
+        arr[j + 1] = Math.max(0.05, (arr[j + 1] ?? 0) + (b.vel[j + 1] ?? 0) * sparkDt);
+        arr[j + 2] = (arr[j + 2] ?? 0) + (b.vel[j + 2] ?? 0) * sparkDt;
+      }
+      attr.needsUpdate = true;
+      (b.points.material as THREE.PointsMaterial).opacity = clamp(1 - b.life / 0.75, 0, 1);
+      if (b.life > 0.8) {
+        scene.remove(b.points);
+        b.points.geometry.dispose();
+        (b.points.material as THREE.Material).dispose();
+        bursts.splice(i, 1);
+      }
+    }
+
+    const camMoving = camPos.distanceTo(want.pos) > 0.015 || camTarget.distanceTo(want.target) > 0.015;
+    const dishesMoving = [...trays.values(), ...catDishes.values()].some((d) =>
+      (time - d.flyAt) / d.flyDur < 1 || Math.abs(d.dim - d.dimTarget) > 0.01
+      || d.group.position.distanceTo(d.basePos) > 0.02);
+    if (needsRender || !introDone || mode === "detail" || bursts.length > 0
+      || camMoving || dishesMoving || Math.abs(panTargetX - panX) > 0.01) {
+      renderer.render(scene, camera);
+      needsRender = false;
+    }
+  }
+  raf = requestAnimationFrame(frame);
+
+  return {
+    sync,
+    skipIntro,
+    panBy(dyPx: number) {
+      panTargetX = clamp(panTargetX - dyPx * 0.02, panMin, panMax);
+      needsRender = true;
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      ro.disconnect();
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        const shared: THREE.BufferGeometry[] = [trayGeo, foodGeo, blobGeo, rimGeo, aoGeo, nameGeo, plateGeo,
+          plateGeo2, bowlGeo, clayGeo, potGeo, panGeo, panHandleGeo, parchmentGeo];
+        if (m.geometry && !shared.includes(m.geometry)) m.geometry.dispose();
+        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+        else mat?.dispose();
+      });
+      [trayGeo, foodGeo, blobGeo, rimGeo, aoGeo, nameGeo, plateGeo, plateGeo2,
+        bowlGeo, clayGeo, potGeo, panGeo, panHandleGeo, parchmentGeo]
+        .forEach((g) => g.dispose());
+      for (const tex of texCache.values()) tex.dispose();
+      pmrem?.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

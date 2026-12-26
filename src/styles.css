@@ -1,0 +1,15 @@
+@import "./app/theme.css";
+@source "./app";
+@source "./";
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background: #170607;
+}
+
+body {
+  overscroll-behavior-y: none;
+}
