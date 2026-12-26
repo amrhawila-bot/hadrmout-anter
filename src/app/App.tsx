@@ -29,6 +29,26 @@ function prefetchImg(src: string) {
   // Decode now, not on tap, so the tray paints the instant it opens.
   img.decode().catch(() => {});
 }
+// Critical pictures (the seven trays + everything on the opening sofra)
+// are tracked to decode, so the carpet-roll intro can show the real
+// loading progress and only finish once every opening dish is ready to
+// paint — when the roll ends, the items are already down, no loading.
+const trackedImgs = new Map<string, Promise<void>>();
+function trackImg(src: string): Promise<void> {
+  const existing = trackedImgs.get(src);
+  if (existing) return existing;
+  prefetchedImgs.add(src);
+  const promise = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.fetchPriority = "high";
+    img.decoding = "async";
+    img.onload = () => { img.decode().catch(() => {}).finally(() => resolve()); };
+    img.onerror = () => resolve();
+    img.src = src;
+  });
+  trackedImgs.set(src, promise);
+  return promise;
+}
 // Rice-tray bases are named with their price («صينية رز بـ250 جنيه»); the
 // price is shown beside the name anyway, so display the name without it.
 const baseLabel = (name: string) => name.replace(/\s*بـ?\s*\d+\s*جنيه\s*$/, "").trim() || name;
@@ -106,6 +126,18 @@ export function App() {
   const [trayCustom, setTrayCustom] = useState<TrayCustom[]>([]);
   const [toast, setToast] = useState("");
   const [topQuery, setTopQuery] = useState("");
+  const [criticalTotal, setCriticalTotal] = useState(0);
+  const [criticalDone, setCriticalDone] = useState(0);
+  const [forceReady, setForceReady] = useState(false);
+  const [introGone, setIntroGone] = useState(false);
+  const criticalSeen = useRef(new Set<string>());
+  const trackCritical = (srcs: string[]) => {
+    const fresh = srcs.filter((s) => s && !criticalSeen.current.has(s));
+    if (fresh.length === 0) return;
+    fresh.forEach((s) => criticalSeen.current.add(s));
+    setCriticalTotal((t) => t + fresh.length);
+    fresh.forEach((s) => { void trackImg(s).then(() => setCriticalDone((d) => d + 1)); });
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   const builderRef = useRef<HTMLElement>(null);
   const reduced = useMemo(
@@ -120,7 +152,14 @@ export function App() {
   // (Flooding the connection with all ~180 pictures at once is what
   // made on-screen pictures wait and "disappear" while loading.)
   useEffect(() => {
-    for (const src of TRAY_PRELOAD_IMGS) prefetchImg(src);
+    trackCritical(TRAY_PRELOAD_IMGS);
+    // Safety: never trap the visitor behind the roll if a picture hangs.
+    const safety = window.setTimeout(() => setForceReady(true), 7000);
+    return () => window.clearTimeout(safety);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (phase !== "done") return;
     const conn = (navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
     }).connection;
@@ -148,7 +187,7 @@ export function App() {
     // connection over this background queue.
     start();
     return () => { cancelled = true; };
-  }, []);
+  }, [phase]);
 
   useEffect(() => {
     if (!toast) return;
@@ -169,11 +208,19 @@ export function App() {
 
   useEffect(() => {
     if (!data) return;
-    for (const { item } of sceneSofra(data)) {
-      prefetchImg(itemDish(item, data.categories, data.items));
-    }
+    trackCritical(sceneSofra(data).map(({ item }) => itemDish(item, data.categories, data.items)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.items.length]);
+  // Loading progress shown by the carpet roll: the menu itself is the
+  // first stretch, then every opening picture decoding.
+  const assetsReady = Boolean(data)
+    && (forceReady || (criticalTotal > 0 && criticalDone >= criticalTotal));
+  const loadProgress = !data
+    ? (criticalTotal > 0 ? (criticalDone / criticalTotal) * 0.3 : 0)
+    : 0.3 + 0.7 * (criticalTotal > 0 ? criticalDone / criticalTotal : 1);
+  useEffect(() => {
+    if (reduced) { setIntroGone(true); setPhase("done"); }
+  }, [reduced]);
 
   function goFull() {
     setActiveCatId(null); setSelectedId(null); setTopQuery("");
@@ -229,8 +276,11 @@ export function App() {
     });
   }
   if (menu.isPending) {
-    return <div dir="rtl" className="floor-dark flex min-h-dvh items-center justify-center">
-      <p className="font-ruqaa text-3xl text-[var(--gold)]">حضرموت عنتر…</p></div>;
+    // The intro starts immediately: the carpet roll spreads the runner
+    // while the menu and pictures load behind it.
+    return <div dir="rtl" className="floor-dark relative h-dvh overflow-hidden">
+      <IntroRoll progress={loadProgress} ready={false} onDone={() => {}} />
+    </div>;
   }
   if (menu.error || !data) {
     return <div dir="rtl" className="floor-dark flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
@@ -395,12 +445,13 @@ export function App() {
           detailImg={detailImg}
           reduced={reduced}
           skipSignal={skipSignal}
+          externalIntro
           onSelectItem={(id) => {
             const item = data.items.find((i) => i.id === id);
             if (item) goItem(item);
           }}
           onPrefetchItem={prefetchItemById}
-          onIntroDone={() => setPhase("done")}
+          onIntroDone={() => { /* the carpet-roll overlay owns the intro */ }}
           onFallback={() => setWebglOk(false)}
         />
         <div aria-hidden="true"
@@ -508,6 +559,91 @@ export function App() {
         <div aria-hidden="true" className="carpet-cloth min-h-[70dvh]" />
       )}
       <ContactFooter data={data} />
+      {!introGone && (
+        <IntroRoll progress={loadProgress} ready={assetsReady}
+          onDone={() => { setIntroGone(true); setPhase("done"); }} />
+      )}
+    </div>
+  );
+}
+
+// The opening, visible from the first moment: one big carpet roll
+// spreads the long narrow runner down the screen while the menu and
+// the opening pictures load. The roll's travel IS the loading bar —
+// it only finishes (and leaves the screen) once every opening dish
+// has decoded, so when the roll ends the items are already down on
+// the carpet with no loading left. A minimum travel time keeps the
+// unrolling clearly visible even when everything is cached.
+let introStartedAt = 0;
+let introDisplay = 0; // survives the pending -> main remount, no jump back
+function IntroRoll({ progress, ready, onDone }: {
+  progress: number; ready: boolean; onDone: () => void;
+}) {
+  const [display, setDisplay] = useState(introDisplay);
+  const [leaving, setLeaving] = useState(false);
+  const targetRef = useRef(0);
+  targetRef.current = ready ? 1.14 : Math.min(0.94, progress);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  useEffect(() => {
+    if (!introStartedAt) introStartedAt = performance.now();
+    let raf = 0;
+    let current = introDisplay;
+    let finished = false;
+    const tick = () => {
+      const elapsed = (performance.now() - introStartedAt) / 1000;
+      const timeCap = (elapsed / 1.9) * 1.14;
+      const target = Math.min(targetRef.current, timeCap);
+      current += (target - current) * 0.14;
+      if (Math.abs(target - current) < 0.001) current = target;
+      introDisplay = current;
+      setDisplay(current);
+      if (!finished && targetRef.current > 1 && current > 1.1) {
+        finished = true;
+        setLeaving(true);
+        window.setTimeout(() => onDoneRef.current(), 380);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const p = Math.min(1, Math.max(0, display));
+  const percent = Math.round(p * 100);
+  return (
+    <div role="status" aria-label={`بنفرش السفرة، التحميل ${percent}%`}
+      onClick={() => { if (ready) introStartedAt = performance.now() - 2000; }}
+      className={`intro-overlay floor-dark fixed inset-0 z-[70] overflow-hidden ${leaving ? "leaving" : ""}`}>
+      {/* the runner being spread: long and narrow, heritage bands on
+          both sides, revealed behind the roll's seam */}
+      <div aria-hidden="true" className="absolute inset-y-0 left-1/2 -translate-x-1/2"
+        style={{ width: "min(76vw, 580px)", clipPath: `inset(0 0 ${((1 - p) * 100).toFixed(2)}% 0)` }}>
+        <div className="carpet-cloth absolute inset-0"
+          style={{ clipPath: "polygon(13% 0, 87% 0, 100% 100%, 0 100%)" }}>
+          <div className="band-pattern absolute inset-y-0 left-[4%] w-[22px] -skew-x-[4deg]" />
+          <div className="band-pattern absolute inset-y-0 right-[4%] w-[22px] skew-x-[4deg]" />
+        </div>
+      </div>
+      {/* the roll itself, thinning as the cloth leaves it */}
+      <div aria-hidden="true" className="intro-roll absolute left-1/2 z-20"
+        style={{
+          top: `${(display * 100).toFixed(2)}%`,
+          width: `min(${(86 - p * 6).toFixed(1)}vw, 640px)`,
+          height: `clamp(52px, ${(13 - p * 3.5).toFixed(1)}vw, 96px)`,
+          transform: "translate(-50%, -50%)",
+        }}>
+        <span className="intro-roll-cap absolute top-1/2 -left-2 h-[112%] -translate-y-1/2" />
+        <span className="intro-roll-cap absolute top-1/2 -right-2 h-[112%] -translate-y-1/2" />
+      </div>
+      <div className="absolute inset-x-0 bottom-[3.5dvh] z-30 px-4 text-center">
+        <p className="font-ruqaa text-[30px] leading-10 font-bold text-[var(--gold)] drop-shadow-[0_2px_10px_rgba(0,0,0,.95)]">
+          حضرموت عنتر
+        </p>
+        <p className="mx-auto w-fit rounded-full bg-[#1c0708]/72 px-4 py-1 text-[13px] font-black text-[#fff1cf] backdrop-blur">
+          بنفرش السفرة… <span dir="ltr">{percent}%</span>
+        </p>
+      </div>
     </div>
   );
 }

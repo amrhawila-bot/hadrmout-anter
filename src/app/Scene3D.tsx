@@ -36,6 +36,9 @@ type Props = {
   detailImg: string | null;
   reduced: boolean;
   skipSignal: number;
+  // The carpet-roll intro is the loading overlay in App; the 3D scene
+  // starts already spread with every dish landed underneath it.
+  externalIntro?: boolean;
   onSelectItem: (id: number) => void;
   onPrefetchItem?: (id: number) => void;
   onIntroDone: () => void;
@@ -249,7 +252,7 @@ export function Scene3D(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
   const [fallback, setFallback] = useState(false);
-  const [introRunning, setIntroRunning] = useState(!props.reduced);
+  const [introRunning, setIntroRunning] = useState(!props.reduced && !props.externalIntro);
   const [panned, setPanned] = useState(false);
   const dragRef = useRef<{ y: number; moved: number } | null>(null);
   const suppressClickRef = useRef(false);
@@ -399,6 +402,7 @@ function buildScene(
   hooks: { onIntroDone: () => void },
 ): SceneApi {
   const reduced = propsRef.current.reduced;
+  const externalIntro = Boolean(propsRef.current.externalIntro);
   const nav = navigator as Navigator & { deviceMemory?: number };
   // Software WebGL (audit/old devices) gets the light path: no shadows,
   // pixel ratio 1 — the scene still renders, just cheaper.
@@ -973,7 +977,7 @@ function buildScene(
   let detail: { dish: DishObj; startPos: THREE.Vector3; startR: number; t: number; img: string } | null = null;
   let time = 0;
   const UNROLL = 1.15;
-  let introDone = reduced;
+  let introDone = reduced || externalIntro;
   let introNotified = false;
   let lastCategoryId: number | null = null;
   let panZ = 0, panTargetZ = 0, panMinZ = -7, panMaxZ = 7;
@@ -1062,7 +1066,7 @@ function buildScene(
         dish = makeDish(item, "tray", item.img, "high");
         // centre tray lands first, then the big dishes around it, then
         // the small bowls — the reference fly-in order
-        dish.flyAt = reduced ? -1
+        dish.flyAt = reduced || externalIntro ? -1
           : item.size === "center" ? UNROLL * 0.42
           : item.size === "main" ? UNROLL * 0.5 + (i - 1) * 0.05
           : UNROLL * 0.72 + (i - 9) * 0.035;
@@ -1129,7 +1133,7 @@ function buildScene(
     }
     if (!introNotified) { introNotified = true; hooks.onIntroDone(); }
   }
-  if (reduced) { rollGroup.visible = false; clipPlane.constant = 1000; }
+  if (reduced || externalIntro) { rollGroup.visible = false; clipPlane.constant = 1000; }
 
   function desiredCamera() {
     const p = propsRef.current;
