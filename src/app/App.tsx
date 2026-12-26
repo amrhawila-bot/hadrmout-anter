@@ -16,6 +16,9 @@ type Category = Menu["categories"][number];
 const fmt = (n: number) => `${n.toLocaleString("ar-EG-u-nu-latn")} ج.م`;
 const num = (n: number) => n.toLocaleString("ar-EG-u-nu-latn");
 const minPrice = (i: Item) => Math.min(...i.sizes.map((s) => s.price));
+// Rice-tray bases are named with their price («صينية رز بـ250 جنيه»); the
+// price is shown beside the name anyway, so display the name without it.
+const baseLabel = (name: string) => name.replace(/\s*بـ?\s*\d+\s*جنيه\s*$/, "").trim() || name;
 
 const SHORT_LABEL: Record<string, string> = {
   mixes: "ميكسات عنتر", trays: "صواني عنتر", family: "عروض العائلات", chicken: "الدجاج",
@@ -258,8 +261,8 @@ export function App() {
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1 text-right disabled:opacity-50">
                         <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />
                         <span className="min-w-0">
-                          <span className="block truncate text-[15px] font-extrabold text-[#fffaf0]">{item.name}</span>
-                          <span className="block truncate text-[12px] font-bold text-[#fff1cf]/75">
+                          <span className="block text-[15px] leading-5 font-extrabold text-balance text-[#fffaf0]">{item.name}</span>
+                          <span className="block text-[12px] leading-4 font-bold text-[#fff1cf]/75">
                             {data.categories.find((c) => c.id === item.categoryId)?.name ?? ""}
                           </span>
                           <span className="block text-[14px] font-black text-[#ffd51e]">
@@ -356,7 +359,7 @@ export function App() {
       </main>
 
       {toast && (
-        <p role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit max-w-[92vw] truncate rounded-md bg-[#1c0708]/85 px-4 py-2 text-sm font-bold text-[var(--gold)]">
+        <p role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit max-w-[92vw] rounded-md bg-[#1c0708]/85 px-4 py-2 text-center text-sm leading-5 font-bold text-balance text-[var(--gold)]">
           {toast}
         </p>
       )}
@@ -504,7 +507,7 @@ function DishFocus({ item, imgSrc, showImg, onVariantImg, chestApplies, backLabe
                 <button key={i} type="button" onClick={() => setSizeIndex(i)} aria-pressed={i === sizeIndex}
                   className={`rounded px-3 py-1.5 text-[13px] font-extrabold shadow ${
                     i === sizeIndex ? "bg-[#fff6e6] text-[#7d0a16]" : "bg-[#1c0708]/55 text-[#fff6e6] backdrop-blur"}`}>
-                  {s.label || "عادي"} <span className="font-black">{num(s.price)}</span>
+                  {s.label || "عادي"} <span className="font-black">{fmt(s.price)}</span>
                 </button>
               ))}
             </div>
@@ -784,7 +787,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
       <div key={item.id} className={`relative flex flex-col items-center rounded-2xl px-1.5 pt-2 pb-2 backdrop-blur ${n > 0 ? "bg-[#fff6e6]/95 text-[#7d0a16]" : "bg-[#1c0708]/50 text-[#fffaf0]"}`}>
         {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gold)] text-[11px] font-black text-[#fffaf0]">✓</span>}
         <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />
-        <span className="mt-1 line-clamp-2 min-h-8 text-center text-[11.5px] leading-4 font-extrabold">{item.name}</span>
+        <span className="mt-1 min-h-8 text-center text-[11.5px] leading-4 font-extrabold text-balance">{item.name}</span>
         <span className={`text-[12.5px] font-black ${n > 0 ? "text-[#b51222]" : "text-[#ffd51e]"}`}>{fmt(minPrice(item))}</span>
         <span className="mt-1 flex items-center gap-1">
           <button type="button" aria-label={`قلل ${item.name}`} disabled={n === 0}
@@ -836,7 +839,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
         <div className="relative mx-auto mt-2 aspect-square transition-[width] duration-700 ease-out"
           style={{ width: `min(${(100 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(620 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
           <img src={base ? trayBaseImg(base.name) : trayBaseImg("")}
-            alt={base ? `صينية ${base.name}` : "صينية رز"}
+            alt={base ? baseLabel(base.name) : "صينية رز"}
             decoding="async"
             draggable={false}
             className="dish-cutout absolute top-1/2 left-1/2 w-[97%] -translate-x-1/2 -translate-y-1/2 object-contain"
@@ -871,7 +874,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
             {count === 0 ? "الصينية لسه فاضية" : `${count} مكوّن على الصينية`}
           </span>
           {lastAdded && (
-            <p role="status" className="absolute inset-x-0 -bottom-1 z-20 mx-auto w-fit max-w-[94%] truncate rounded-full bg-[#1c0708]/75 px-3.5 py-1.5 text-[12px] font-black text-[#ffd51e] backdrop-blur">
+            <p role="status" className="absolute inset-x-0 -bottom-1 z-20 mx-auto w-fit max-w-[94%] rounded-2xl bg-[#1c0708]/75 px-3.5 py-1.5 text-center text-[12px] leading-4 font-black text-balance text-[#ffd51e] backdrop-blur">
               ✓ {lastAdded}
             </p>
           )}
@@ -894,11 +897,11 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
         <h3 className="mt-6 text-[15px] font-black text-[#ffd51e] [text-shadow:0_1px_5px_rgba(0,0,0,.9)]">قاعدة الصينية</h3>
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="قاعدة الصينية">
           {bases.map((b) => (
-            <button key={b.id} type="button" onClick={() => { onBase(b.id); added(b.name); }}
+            <button key={b.id} type="button" onClick={() => { onBase(b.id); added(baseLabel(b.name)); }}
               aria-pressed={base?.id === b.id}
               className={`rounded-full px-3.5 py-2 text-[13px] font-black shadow ${
                 base?.id === b.id ? "bg-[#fff6e6] text-[#7d0a16]" : "bg-[#1c0708]/55 text-[#fff6e6] backdrop-blur"}`}>
-              {base?.id === b.id ? "✓ " : ""}{b.name} · {fmt(b.price)}
+              {base?.id === b.id ? "✓ " : ""}{baseLabel(b.name)} · {fmt(b.price)}
             </button>
           ))}
           {bases.length === 0 && <p className="text-sm font-bold text-[#fff1cf]">لا توجد قواعد متاحة حاليًا</p>}
@@ -941,7 +944,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
                               className="dish-cutout-sm h-16 min-w-0 flex-1 object-contain" />
                           ))}
                         </span>
-                        <span className="mt-1 line-clamp-2 min-h-8 text-center text-[11.5px] leading-4 font-extrabold">{c.name}</span>
+                        <span className="mt-1 min-h-8 text-center text-[11.5px] leading-4 font-extrabold text-balance">{c.name}</span>
                         <span className={`text-[12.5px] font-black ${n > 0 ? "text-[#b51222]" : "text-[#ffd51e]"}`}>{fmt(c.price)}</span>
                         <span className="mt-1 flex items-center gap-1">
                           <button type="button" aria-label={`قلل ${c.name}`} disabled={n === 0}
@@ -985,7 +988,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
           <h3 className="font-ruqaa text-lg font-bold text-[#ffd51e]">حساب صنيتك</h3>
           <ul className="mt-2 space-y-1.5 text-[13.5px] font-bold text-[#fff6e6]">
             <li className="flex justify-between gap-3">
-              <span>{base ? base.name : "قاعدة الصينية"}</span>
+              <span>{base ? baseLabel(base.name) : "قاعدة الصينية"}</span>
               <span>{base ? fmt(base.price) : "—"}</span>
             </li>
             {chosenComps.map((c) => (

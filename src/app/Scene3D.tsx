@@ -280,7 +280,7 @@ export function Scene3D(props: Props) {
               className="flex min-w-0 flex-col items-center">
               <img src={item.img} alt="" loading="lazy" decoding="async" className="dish-cutout aspect-square w-full object-contain" />
               <span className="mt-1 text-[12px] leading-4 font-extrabold text-balance text-[#ffd51e]">{item.name}</span>
-              <span className="text-[15px] font-black text-[#fffaf0]">{num(item.price)}</span>
+              <span className="text-[15px] font-black text-[#fffaf0]">{num(item.price)} <span className="text-[10px] font-extrabold text-[#ffd51e]">ج.م</span></span>
             </button>
           ))}
         </div>
@@ -331,16 +331,18 @@ export function Scene3D(props: Props) {
           className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
           style={{ opacity: 0, pointerEvents: "none" }}
         >
-          <span
-            className={`block w-full px-0.5 text-center font-extrabold text-balance text-[#ffd51e] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
-              kind === "tray" ? "text-[10.5px] leading-[12.5px] whitespace-nowrap sm:text-[15px] sm:leading-[18px]"
-                : "text-[10.5px] leading-[12.5px] whitespace-nowrap sm:text-[12.5px] sm:leading-[15px]"}`}
-          >
-            {item.name}
-          </span>
-          <span className={`block font-black text-[#fffaf0] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
-            kind === "tray" ? "text-[13px] leading-[15px] sm:text-[19px]" : "text-[13.5px] leading-[16px]"}`}>
-            {item.available ? num(item.price) : "غير متوفر"}
+          <span className="block w-full rounded-lg border border-[#ffd51e]/25 bg-[#1c0708]/72 px-1.5 py-1 shadow-[0_4px_14px_rgba(0,0,0,.55)] backdrop-blur-[2px]">
+            <span
+              className={`block w-full text-center font-extrabold text-balance break-words text-[#ffd51e] ${
+                kind === "tray" ? "text-[10.5px] leading-[12.5px] sm:text-[15px] sm:leading-[18px]"
+                  : "text-[10.5px] leading-[12.5px] sm:text-[12.5px] sm:leading-[15px]"}`}
+            >
+              {item.name}
+            </span>
+            <span className={`block text-center font-black text-[#fffaf0] ${
+              kind === "tray" ? "text-[13px] leading-[16px] sm:text-[19px] sm:leading-[22px]" : "text-[13.5px] leading-[16px]"}`}>
+              {item.available ? <>{num(item.price)} <span className="text-[9.5px] font-extrabold text-[#ffd51e] sm:text-[11px]">ج.م</span></> : "غير متوفر"}
+            </span>
           </span>
         </button>
       ))}
@@ -895,11 +897,12 @@ function buildScene(
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
     gridCols = count <= 2 ? 2 : count <= 12 ? 3 : 4;
-    gridPitchX = 3.05;
-    // pitch leaves a clear band under every dish for its name + price,
-    // so labels never sit on the tray below them
-    const R = gridCols === 2 ? 1.3 : gridCols === 3 ? 1.0 : 0.82;
-    const pitchZ = gridCols === 2 ? 3.5 : gridCols === 3 ? 3.1 : 2.8;
+    gridPitchX = 3.2;
+    // Deep row pitch + smaller dishes: the gap under every dish must hold
+    // its full wrapped name (long mixes wrap to three lines) and its price
+    // plate clear of the dish below — no overlap, no clipped prices.
+    const R = gridCols === 2 ? 1.15 : gridCols === 3 ? 0.78 : 0.65;
+    const pitchZ = gridCols === 2 ? 4.4 : gridCols === 3 ? 4.12 : 2.98;
     const row0X = 11.8;
     const rows = Math.max(1, Math.ceil(count / gridCols));
     items.forEach((item, i) => {
@@ -909,7 +912,7 @@ function buildScene(
       // first item top-right of its block; reading runs down each column,
       // then advances along the carpet (+x) like the reference sofra
       const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ - 0.55; // shifted back so front labels stay on the carpet
+      const z = (col - (inRow - 1) / 2) * pitchZ - 0.2; // shifted back so front labels stay on the carpet
       let dish = catDishes.get(item.id);
       if (!dish) {
         dish = makeDish(item, "cat", item.img);
@@ -1020,7 +1023,7 @@ function buildScene(
       elevDeg = 50;
     } else if (p.categoryItems) {
       target = new THREE.Vector3(panX, 0, 0.35);
-      dist = fit(13.2, portrait ? 4.95 : 5.2);
+      dist = fit(11.6, portrait ? 5.4 : 5.2);
       elevDeg = portrait ? 55 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
@@ -1119,14 +1122,24 @@ function buildScene(
     const edge = project(pos.x + dish.R, 0.1, pos.z);
     const front = project(pos.x, 0.1, pos.z + dish.R);
     const back = project(pos.x, 0.1, pos.z - dish.R);
-    // tray names get a wider box than the tray so they sit on one line
-    // with a clear gap under the rim instead of wrapping onto the tray
-    const widthPx = Math.max(62, Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.22 : 1.38));
+    // The name+price plate is wider than the dish so long names wrap in
+    // a few balanced lines, but capped so neighbouring plates never
+    // touch; its height is estimated from the wrapped line count so the
+    // plate sits fully in the gap under the dish, never over the next.
+    const wide = viewW > 700;
+    const widthPx = clamp(
+      Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.3 : 1.62),
+      64, dish.kind === "tray" ? (wide ? 190 : 98) : (wide ? 150 : 92));
     const dishH = Math.abs(front.y - back.y);
-    const labelH = dish.kind === "tray" ? (viewW > 700 ? 52 : 41) : 42;
+    const nameFont = dish.kind === "tray" ? (wide ? 15 : 10.5) : (wide ? 12.5 : 10.5);
+    const lines = clamp(Math.ceil((dish.item.name.length * nameFont * 0.55) / Math.max(40, widthPx - 14)), 1, 5);
+    const labelH = lines * nameFont * 1.2 + (dish.kind === "tray" && wide ? 22 : 16) + 5;
     const h = dishH + labelH;
-    const cx = center.x, cy = center.y + labelH / 2;
-    const offscreen = center.behind || cx < -90 || cx > viewW + 90 || cy < -70 || cy > viewH + 70;
+    const cx = clamp(center.x, widthPx / 2 + 2, Math.max(widthPx / 2 + 2, viewW - widthPx / 2 - 2));
+    const cy = center.y + labelH / 2;
+    // offscreen uses the unclamped centre, so dishes panned out of view
+    // hide their plates instead of piling them up on the screen edge
+    const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || cy < -70 || cy > viewH + 70;
     el.style.width = `${widthPx.toFixed(0)}px`;
     el.style.height = `${h.toFixed(0)}px`;
     el.style.transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px)`;
