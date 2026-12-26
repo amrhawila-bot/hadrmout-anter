@@ -29,7 +29,7 @@ const result = await Bun.build({
   outdir,
   target: "browser",
   minify: true,
-  publicPath: "/",
+  publicPath: "/assets/",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
