@@ -278,7 +278,7 @@ export function Scene3D(props: Props) {
               onClick={() => props.onSelectItem(item.id)}
               aria-label={`${item.name} — ${num(item.price)} ج.م`}
               className="flex min-w-0 flex-col items-center">
-              <img src={item.img} alt="" className="dish-cutout aspect-square w-full object-contain" />
+              <img src={item.img} alt="" loading="lazy" decoding="async" className="dish-cutout aspect-square w-full object-contain" />
               <span className="mt-1 text-[12px] leading-4 font-extrabold text-balance text-[#ffd51e]">{item.name}</span>
               <span className="text-[15px] font-black text-[#fffaf0]">{num(item.price)}</span>
             </button>
@@ -333,13 +333,13 @@ export function Scene3D(props: Props) {
         >
           <span
             className={`block w-full px-0.5 text-center font-extrabold text-balance text-[#ffd51e] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
-              kind === "tray" ? "text-[11px] leading-[13px] whitespace-nowrap sm:text-[15px] sm:leading-[18px]"
-                : "text-[11px] leading-[13.5px] sm:text-[12.5px] sm:leading-[15px]"}`}
+              kind === "tray" ? "text-[10.5px] leading-[12.5px] whitespace-nowrap sm:text-[15px] sm:leading-[18px]"
+                : "text-[10.5px] leading-[12.5px] whitespace-nowrap sm:text-[12.5px] sm:leading-[15px]"}`}
           >
             {item.name}
           </span>
           <span className={`block font-black text-[#fffaf0] [text-shadow:0_1px_5px_rgba(0,0,0,.95)] ${
-            kind === "tray" ? "text-[14px] leading-[16px] sm:text-[19px]" : "text-[13.5px] leading-[16px]"}`}>
+            kind === "tray" ? "text-[13px] leading-[15px] sm:text-[19px]" : "text-[13.5px] leading-[16px]"}`}>
             {item.available ? num(item.price) : "غير متوفر"}
           </span>
         </button>
@@ -525,17 +525,18 @@ function buildScene(
   }
   scene.add(rollGroup);
 
-  // The named trays are WIDE FLAT metal trays: a broad flat floor, a
-  // short rolled rim and the food spread across it — never a deep
-  // plate/bowl body. Total height is a fifth of the radius.
+  // The named trays sit ON wide flat metal serving trays (صواني معدنية
+  // واسعة مسطحة): a broad flat silver flange the food picture is inset
+  // into, a short rolled edge, almost no wall — never a plate or bowl
+  // body. Total height is an eighth of the radius, and the metal is
+  // bright aluminium so it reads as a tray, not a dark-rimmed plate.
   const profile = [
-    [0.0, 0.02], [0.55, 0.02], [0.72, 0.035], [0.92, 0.08], [1.03, 0.14],
-    [1.07, 0.185], [1.08, 0.205], [1.03, 0.215], [0.98, 0.175],
-    [0.9, 0.125], [0.6, 0.1], [0.0, 0.1],
+    [0.0, 0.015], [0.6, 0.015], [0.85, 0.03], [1.02, 0.07], [1.12, 0.115],
+    [1.14, 0.14], [1.1, 0.15], [1.02, 0.11], [0.88, 0.075], [0.6, 0.06], [0.0, 0.06],
   ].map(([x, y]) => new THREE.Vector2(x ?? 0, y ?? 0));
   const trayGeo = new THREE.LatheGeometry(profile, 64);
-  const rimGeo = new THREE.TorusGeometry(1.055, 0.034, 14, 72).rotateX(Math.PI / 2);
-  const footGeo = new THREE.TorusGeometry(0.6, 0.028, 10, 56).rotateX(Math.PI / 2);
+  const rimGeo = new THREE.TorusGeometry(1.115, 0.028, 14, 72).rotateX(Math.PI / 2);
+  const footGeo = new THREE.TorusGeometry(0.62, 0.024, 10, 56).rotateX(Math.PI / 2);
   // brushed aluminium: fine concentric streaks so the wall catches light
   // in bands instead of reading as a flat grey disc
   const metalTex = canvasTexture(512, 256, (g) => {
@@ -566,7 +567,7 @@ function buildScene(
     geo: THREE.BufferGeometry; color: number; roughness: number; metalness: number;
     env: number; foodY: number; foodScale: number; aoY: number;
   }> = {
-    tray:      { geo: trayGeo,      color: 0xffffff, roughness: 0.34, metalness: 0.62, env: 1.15, foodY: 0.165, foodScale: 1.08, aoY: 0.155 },
+    tray:      { geo: trayGeo,      color: 0xf2f5f7, roughness: 0.36, metalness: 0.32, env: 0.9,  foodY: 0.115, foodScale: 1.06, aoY: 0.105 },
     plate:     { geo: plateGeo2,    color: 0xfffaf2, roughness: 0.42, metalness: 0,    env: 0.3,  foodY: 0.17, foodScale: 1,    aoY: 0.165 },
     bowl:      { geo: bowlGeo,      color: 0xf3e6d0, roughness: 0.5,  metalness: 0,    env: 0.3,  foodY: 0.36, foodScale: 0.97, aoY: 0.35 },
     clay:      { geo: clayGeo,      color: 0x96502f, roughness: 0.85, metalness: 0,    env: 0.22, foodY: 0.38, foodScale: 0.98, aoY: 0.37 },
@@ -614,20 +615,16 @@ function buildScene(
   // gold relief highlight; the copy at the front reads upright
   const nameTex = canvasTexture(1024, 1024, (g) => {
     g.clearRect(0, 0, 1024, 1024);
-    // dark bronze band around the rim flange, gold name engraved on it
+    // transparent flange: only the gold engraving sits on the silver,
+    // no dark band — a dark ring made the tray read as a plate
     g.beginPath();
     g.arc(512, 512, 500, 0, Math.PI * 2);
-    g.arc(512, 512, 424, 0, Math.PI * 2, true);
-    g.fillStyle = "rgba(23,6,7,.55)";
-    g.fill();
-    g.beginPath();
-    g.arc(512, 512, 500, 0, Math.PI * 2);
-    g.strokeStyle = "rgba(255,213,30,.85)";
+    g.strokeStyle = "rgba(160,110,20,.55)";
     g.lineWidth = 5;
     g.stroke();
     g.beginPath();
     g.arc(512, 512, 424, 0, Math.PI * 2);
-    g.strokeStyle = "rgba(255,213,30,.55)";
+    g.strokeStyle = "rgba(160,110,20,.4)";
     g.lineWidth = 4;
     g.stroke();
     g.font = '700 50px "Aref Ruqaa", "Cairo", serif';
@@ -641,12 +638,12 @@ function buildScene(
       g.rotate(a - Math.PI / 2);
       g.fillStyle = "rgba(20,10,0,.9)";
       g.fillText("✦ حضرموت عنتر ✦", 0, 2.5);
-      g.fillStyle = "#ffd51e";
+      g.fillStyle = "#8a5f10";
       g.fillText("✦ حضرموت عنتر ✦", 0, 0);
       g.restore();
     }
   });
-  const nameGeo = new THREE.RingGeometry(0.9, 1.08, 72).rotateX(-Math.PI / 2);
+  const nameGeo = new THREE.RingGeometry(0.88, 1.12, 72).rotateX(-Math.PI / 2);
   // a readable nameplate on the tray's front rim (the ring engraving alone
   // is too small to read at sofra size): bronze pill, gold shop name
   const plateTex = canvasTexture(640, 150, (g) => {
@@ -673,10 +670,11 @@ function buildScene(
   const plateGeo = new THREE.PlaneGeometry(0.98, 0.23);
   let needsRender = true;
   const texCache = new Map<string, THREE.Texture>();
-  const texLoader = new THREE.TextureLoader();
-  texLoader.setCrossOrigin("anonymous");
 
-  function loadFoodTexture(url: string, dish: DishObj) {
+  // Tray pictures load at high priority so the seven trays are on the
+  // carpet immediately; category dishes load low so they never compete
+  // with the trays for bandwidth on first paint.
+  function loadFoodTexture(url: string, dish: DishObj, priority: "high" | "low" = "low") {
     const apply = (tex: THREE.Texture) => {
       dish.foodMat.map = tex;
       dish.foodMat.color.set(0xffffff);
@@ -689,12 +687,27 @@ function buildScene(
     };
     const cached = texCache.get(url);
     if (cached) { apply(cached); return; }
-    texLoader.load(url, (tex) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.decoding = "async";
+    img.fetchPriority = priority;
+    img.onload = () => {
+      const tex = new THREE.Texture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
+      tex.needsUpdate = true;
       texCache.set(url, tex);
       apply(tex);
-    }, undefined, () => { /* keep the warm placeholder disc */ });
+    };
+    let retried = false;
+    img.onerror = () => {
+      // one retry: a tray must never stay an empty brown disc because a
+      // single request hiccuped on a slow connection
+      if (retried) return;
+      retried = true;
+      window.setTimeout(() => { img.src = `${url}${url.includes("?") ? "&" : "?"}retry=1`; }, 600);
+    };
+    img.src = url;
   }
 
   function makeDish(item: SceneItem, kind: "tray" | "cat", img: string): DishObj {
@@ -708,7 +721,7 @@ function buildScene(
     const baseMat = new THREE.MeshStandardMaterial({
       color: spec.color, roughness: spec.roughness, metalness: spec.metalness,
       envMapIntensity: spec.env, transparent: true,
-      ...(vessel === "tray" ? { map: metalTex, bumpMap: metalTex, bumpScale: 0.6, emissive: 0x39414a, emissiveIntensity: 0.5 } : {}),
+      ...(vessel === "tray" ? { map: metalTex, bumpMap: metalTex, bumpScale: 0.25 } : {}),
     });
     const base = new THREE.Mesh(spec.geo, baseMat);
     if (vessel === "parchment") base.position.y = 0.018;
@@ -719,11 +732,11 @@ function buildScene(
     if (vessel === "tray") {
       // short rolled rim + low foot ring: a flat serving tray
       const rimRing = new THREE.Mesh(rimGeo, baseMat);
-      rimRing.position.y = 0.205;
+      rimRing.position.y = 0.135;
       rimRing.castShadow = true;
       spin.add(rimRing);
       const foot = new THREE.Mesh(footGeo, baseMat);
-      foot.position.y = 0.03;
+      foot.position.y = 0.02;
       foot.castShadow = true;
       spin.add(foot);
     } else if (vessel === "pan") {
@@ -739,7 +752,7 @@ function buildScene(
       envMapIntensity: 0.7, depthWrite: false,
     });
     const nameRing = new THREE.Mesh(nameGeo, nameMat);
-    nameRing.position.y = 0.228;
+    nameRing.position.y = 0.152;
     nameRing.renderOrder = 2;
     nameRing.visible = vessel === "tray";
     spin.add(nameRing);
@@ -747,19 +760,17 @@ function buildScene(
       map: plateTex, transparent: true, roughness: 0.4, metalness: 0.45,
       envMapIntensity: 0.6, side: THREE.DoubleSide, depthWrite: false,
     });
-    const plate = new THREE.Mesh(plateGeo, plateMat);
-    plate.position.set(0, 0.14, 1.03);
-    plate.rotation.x = -0.14;
-    plate.renderOrder = 3;
-    plate.visible = vessel === "tray";
-    spin.add(plate);
+    // No front nameplate pill on the 3D tray: it covered the rolled rim
+    // and made the tray read as a labelled plate. The engraved name on
+    // the silver flange stays; the builder tray keeps its nameplate.
+    void plateGeo;
     // ambient occlusion ring where the food meets the vessel wall
     const aoMat = new THREE.MeshBasicMaterial({
       color: 0x1a0503, transparent: true, opacity: 0.3, depthWrite: false,
     });
     const ao = new THREE.Mesh(aoGeo, aoMat);
     ao.position.y = spec.aoY;
-    ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 1.0 : 1);
+    ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 0.88 : 1);
     ao.renderOrder = 1;
     spin.add(ao);
     // The food picture renders unlit with tone mapping off, so its
@@ -795,7 +806,7 @@ function buildScene(
       basePos: new THREE.Vector3(), R: 1, flyAt: 0, flyDur: 0.9, landed: false,
       dim: 1, dimTarget: 1, labelEl: null,
     };
-    loadFoodTexture(img, dish);
+    loadFoodTexture(img, dish, kind === "tray" || vessel === "tray" ? "high" : "low");
     return dish;
   }
   function disposeDish(dish: DishObj) {
@@ -860,7 +871,7 @@ function buildScene(
   const catDishes = new Map<number, DishObj>();
   let detail: { dish: DishObj; startPos: THREE.Vector3; startR: number; t: number; img: string } | null = null;
   let time = 0;
-  const UNROLL = 0.95;
+  const UNROLL = 0.7;
   let introDone = reduced;
   let introNotified = false;
   let lastCategoryId: number | null = null;
@@ -874,17 +885,19 @@ function buildScene(
   // rows spread deeper apart so, at the tilted camera angle, the back
   // row's names clear both their own tray and the front row's rims
   const TRAY_LAYOUT = [
-    { x: -5.05, z: -3.25, R: 1.3 }, { x: -1.68, z: -3.25, R: 1.3 },
-    { x: 1.68, z: -3.25, R: 1.3 }, { x: 5.05, z: -3.25, R: 1.3 },
-    { x: -3.6, z: 2.2, R: 1.5 }, { x: 0, z: 2.2, R: 1.5 }, { x: 3.6, z: 2.2, R: 1.5 },
+    { x: -5.05, z: -3.35, R: 1.3 }, { x: -1.68, z: -3.35, R: 1.3 },
+    { x: 1.68, z: -3.35, R: 1.3 }, { x: 5.05, z: -3.35, R: 1.3 },
+    { x: -3.6, z: 2.0, R: 1.5 }, { x: 0, z: 2.0, R: 1.5 }, { x: 3.6, z: 2.0, R: 1.5 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
     gridCols = count <= 2 ? 2 : count <= 12 ? 3 : 4;
     gridPitchX = 3.05;
-    const R = gridCols === 2 ? 1.42 : gridCols === 3 ? 1.2 : 0.94;
-    const pitchZ = gridCols === 2 ? 3.4 : gridCols === 3 ? 3.05 : 2.45;
+    // pitch leaves a clear band under every dish for its name + price,
+    // so labels never sit on the tray below them
+    const R = gridCols === 2 ? 1.3 : gridCols === 3 ? 1.0 : 0.82;
+    const pitchZ = gridCols === 2 ? 3.5 : gridCols === 3 ? 3.1 : 2.8;
     const row0X = 11.8;
     const rows = Math.max(1, Math.ceil(count / gridCols));
     items.forEach((item, i) => {
@@ -894,7 +907,7 @@ function buildScene(
       // first item top-right of its block; reading runs down each column,
       // then advances along the carpet (+x) like the reference sofra
       const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ;
+      const z = (col - (inRow - 1) / 2) * pitchZ - 0.55; // shifted back so front labels stay on the carpet
       let dish = catDishes.get(item.id);
       if (!dish) {
         dish = makeDish(item, "cat", item.img);
@@ -929,8 +942,8 @@ function buildScene(
       let dish = trays.get(item.id);
       if (!dish) {
         dish = makeDish(item, "tray", item.img);
-        dish.flyAt = reduced ? -1 : UNROLL + i * 0.05;
-        dish.flyDur = 0.6;
+        dish.flyAt = reduced ? -1 : UNROLL + i * 0.04;
+        dish.flyDur = 0.55;
         trays.set(item.id, dish);
       }
       dish.item = item;
@@ -966,7 +979,7 @@ function buildScene(
       detail = { dish, startPos, startR, t: reduced ? 1 : 0, img: p.detailImg ?? sel.img };
     } else {
       const img = p.detailImg ?? sel.img;
-      if (detail.img !== img) { detail.img = img; loadFoodTexture(img, detail.dish); }
+      if (detail.img !== img) { detail.img = img; loadFoodTexture(img, detail.dish, "high"); }
       detail.dish.item = sel;
     }
     // dim targets: the rest of the sofra dims behind category / detail
@@ -1004,15 +1017,15 @@ function buildScene(
       dist = fit(8.6, portrait ? 3.0 : 3.6);
       elevDeg = 50;
     } else if (p.categoryItems) {
-      target = new THREE.Vector3(panX, 0, 1.45);
-      dist = fit(12.4, portrait ? 3.6 : 4.4);
+      target = new THREE.Vector3(panX, 0, 0.35);
+      dist = fit(13.2, portrait ? 4.95 : 5.2);
       elevDeg = portrait ? 55 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
       // on wide screens the trays spread along the strip (see frame())
       // tilted like the video (50°) so the carpet foreshortens into a
       // trapezoid and the tray walls/shadows show, not a top-down plan
-      dist = fit(12.9 * clamp(aspect / 1.35, 1, 1.42), 4.35);
+      dist = fit(12.9 * clamp(aspect / 1.35, 1, 1.42), 4.65);
       elevDeg = 47;
       if (!introDone) {
         const t = easeInOut(clamp(time / UNROLL, 0, 1));
@@ -1106,9 +1119,9 @@ function buildScene(
     const back = project(pos.x, 0.1, pos.z - dish.R);
     // tray names get a wider box than the tray so they sit on one line
     // with a clear gap under the rim instead of wrapping onto the tray
-    const widthPx = Math.max(62, Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.22 : 1.06));
+    const widthPx = Math.max(62, Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.22 : 1.38));
     const dishH = Math.abs(front.y - back.y);
-    const labelH = dish.kind === "tray" ? (viewW > 700 ? 42 : 40) : 42;
+    const labelH = dish.kind === "tray" ? (viewW > 700 ? 52 : 41) : 42;
     const h = dishH + labelH;
     const cx = center.x, cy = center.y + labelH / 2;
     const offscreen = center.behind || cx < -90 || cx > viewW + 90 || cy < -70 || cy > viewH + 70;
@@ -1165,7 +1178,7 @@ function buildScene(
       }
     }
     if (introDone && !introNotified) {
-      const lastFly = UNROLL + 6 * 0.05 + 0.6;
+      const lastFly = UNROLL + 6 * 0.04 + 0.55;
       if (reduced || time >= lastFly || mode !== "full") {
         introNotified = true;
         hooks.onIntroDone();

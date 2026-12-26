@@ -243,7 +243,7 @@ export function App() {
                     <li key={item.id} className="flex items-center gap-2 border-b border-[#fff6e6]/10 py-1.5 last:border-0">
                       <button type="button" disabled={!item.available} onClick={() => goItem(item)}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1 text-right disabled:opacity-50">
-                        <img src={itemDish(item, data.categories, data.items)} alt="" className="h-14 w-14 shrink-0 object-contain" />
+                        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />
                         <span className="min-w-0">
                           <span className="block truncate text-[15px] font-extrabold text-[#fffaf0]">{item.name}</span>
                           <span className="block truncate text-[12px] font-bold text-[#fff1cf]/75">
@@ -271,7 +271,7 @@ export function App() {
           the seven trays filling it, search above it and the category
           strip directly below it — no tall empty carpet, no huge title.
           Category/detail zoom takes the full screen height. */}
-      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(118vw,560px)] min-h-[380px]" : "h-[min(74vw,440px)] min-h-[262px]"}`}>
+      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(118vw,560px)] min-h-[380px]" : "h-[min(80vw,460px)] min-h-[280px]"}`}>
         <Scene3D
           trays={sceneTrayItems}
           categoryItems={categorySceneItems}
@@ -372,6 +372,9 @@ export function App() {
       )}
       </section>
 
+      {/* The builder mounts only after the intro trays land, so its
+          images never compete with the seven tray pictures on load. */}
+      {phase === "done" ? (
       <TrayBuilderSection
         sectionRef={builderRef} data={data}
         bases={trayBases} comps={trayComps} base={trayBase}
@@ -381,6 +384,9 @@ export function App() {
         total={trayTotal} count={trayCount}
         onAddItem={(item) => addCustomItem(item)}
       />
+      ) : (
+        <div aria-hidden="true" className="carpet-cloth min-h-[70dvh]" />
+      )}
       <ContactFooter data={data} />
     </div>
   );
@@ -764,7 +770,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
     return (
       <div key={item.id} className={`relative flex flex-col items-center rounded-2xl px-1.5 pt-2 pb-2 backdrop-blur ${n > 0 ? "bg-[#fff6e6]/95 text-[#7d0a16]" : "bg-[#1c0708]/50 text-[#fffaf0]"}`}>
         {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gold)] text-[11px] font-black text-[#fffaf0]">✓</span>}
-        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" className="dish-cutout-sm h-16 w-full object-contain" />
+        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="dish-cutout-sm h-16 w-full object-contain" />
         <span className="mt-1 line-clamp-2 min-h-8 text-center text-[11.5px] leading-4 font-extrabold">{item.name}</span>
         <span className={`text-[12.5px] font-black ${n > 0 ? "text-[#b51222]" : "text-[#ffd51e]"}`}>{fmt(minPrice(item))}</span>
         <span className="mt-1 flex items-center gap-1">
@@ -818,6 +824,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
           style={{ width: `min(${(100 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(1)}vw, ${(620 * Math.min(1, 0.87 + Math.max(count, Math.min(layers.length, 24)) * 0.012)).toFixed(0)}px)` }}>
           <img src={base ? trayBaseImg(base.name) : trayBaseImg("")}
             alt={base ? `صينية ${base.name}` : "صينية رز"}
+            decoding="async"
             draggable={false}
             className="dish-cutout absolute top-1/2 left-1/2 w-[97%] -translate-x-1/2 -translate-y-1/2 object-contain"
             style={{ filter: "saturate(1.05) contrast(1.03) drop-shadow(0 16px 14px rgba(0,0,0,.62))" }} />
@@ -832,7 +839,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
                   // laid on a tray — within a forma and across formas.
                   zIndex: 10 + Math.round(pos.y),
                 }}>
-                <img src={layer.img} alt={layer.title} draggable={false}
+                <img src={layer.img} alt={layer.title} loading="lazy" decoding="async" draggable={false}
                   className="tray-piece w-full object-contain" />
                 {layer.badge > 0 && (
                   <span className="absolute -top-1 -left-1 rounded-full bg-[var(--gold)] px-2 py-0.5 text-[11px] font-black text-[var(--gold-ink)] shadow">
