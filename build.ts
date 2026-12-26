@@ -46,4 +46,7 @@ if (!result.success) {
   throw new Error("Standalone build failed");
 }
 
+// The service worker ships as a plain file at the site root.
+await Bun.write(join(outdir, "sw.js"), Bun.file(join(root, "sw.js")));
+
 console.log(`Standalone build ready: ${result.outputs.length} files in dist/`);

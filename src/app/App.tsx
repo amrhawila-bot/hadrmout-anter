@@ -85,10 +85,10 @@ export function App() {
   // parallel with the menu request. After that the connection stays
   // clear for whatever the visitor actually opens: a category's
   // pictures prefetch at high priority the moment its button is
-  // touched, and only the builder bases/pieces + family trays trickle
-  // in at low priority when the browser is idle. (Flooding the
-  // connection with all ~180 pictures is what made on-screen pictures
-  // wait and "disappear" while loading.)
+  // touched, and every remaining picture trickles in behind them at
+  // idle (three at a time, low priority) so categories open from cache.
+  // (Flooding the connection with all ~180 pictures at once is what
+  // made on-screen pictures wait and "disappear" while loading.)
   useEffect(() => {
     for (const src of TRAY_PRELOAD_IMGS) prefetchImg(src);
     const conn = (navigator as Navigator & {
@@ -118,8 +118,8 @@ export function App() {
     };
     let idleHandle: number | undefined;
     let timer: number | undefined;
-    if (w.requestIdleCallback) idleHandle = w.requestIdleCallback(start, { timeout: 4000 });
-    else timer = window.setTimeout(start, 2500);
+    if (w.requestIdleCallback) idleHandle = w.requestIdleCallback(start, { timeout: 2000 });
+    else timer = window.setTimeout(start, 1500);
     return () => {
       cancelled = true;
       if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
@@ -495,7 +495,7 @@ function CatButton({ label, active, onClick, onPrefetch }: { label: string; acti
     strip.scrollBy({ left: b.left - r.left - r.width / 2 + b.width / 2, behavior: "smooth" });
   }, [active]);
   return (
-    <button ref={ref} type="button" onClick={onClick} onPointerDown={onPrefetch} aria-pressed={active}
+    <button ref={ref} type="button" onClick={onClick} onPointerDown={onPrefetch} onPointerEnter={onPrefetch} aria-pressed={active}
       className={`min-h-[24px] shrink-0 rounded px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors ${
         active ? "bg-[#fff6e6] text-[#7d0a16]" : "text-[#fff6e6]/90 [text-shadow:0_1px_4px_rgba(0,0,0,.9)]"}`}>
       {label}
@@ -541,7 +541,9 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
           )}
         </div>
 
-        <div className="detail-in order-1 w-[54%] max-w-md text-right sm:w-auto">
+        {/* Soft dark backdrop: the name/description often cross the
+            carpet's heritage band, which ate the text visually. */}
+        <div className="detail-in order-1 w-[54%] max-w-md rounded-3xl bg-[#1c0708]/42 px-3 py-3 text-right shadow-2xl backdrop-blur-[3px] sm:w-auto sm:px-5">
           <h2 className="font-ruqaa pt-1 text-[24px] leading-[1.35] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px] sm:leading-[1.35]">
             {item.name}
           </h2>

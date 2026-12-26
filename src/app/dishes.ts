@@ -401,17 +401,18 @@ export const TRAY_PRELOAD_IMGS: string[] = [
   "tray-arees", "tray-wohosh", "tray-habayeb",
 ].map((k) => DISH[k]!).filter(Boolean);
 
-// The only pictures preloaded in the background (idle, low priority):
-// the tray-builder bases and pieces plus the two family trays — the
-// next things a visitor is likely to scroll to. Everything else loads
-// on demand at high priority the moment its category is touched, so
-// the connection is never flooded with all ~180 pictures competing
-// against the ones actually on screen (that flood is what made
-// pictures "disappear" while loading).
+// Every picture preloads in the background after the intro, strictly
+// trickling (three at a time, low priority — see App): builder bases,
+// family trays and pieces first, then the whole menu, so any category
+// or dish the visitor opens is already in cache and appears instantly.
+// The trickle never floods the connection or competes with the
+// high-priority pictures actually on screen (that flood is what once
+// made pictures "disappear" while loading).
 export const IDLE_PRELOAD_IMGS: string[] = [
   ...new Set([
     DISH["base-basmati"]!, DISH["base-masri"]!, DISH["base-fatta"]!,
     DISH["family-6"]!, DISH["family-8"]!,
     ...Object.values(PIECE),
+    ...Object.values(DISH),
   ].filter(Boolean)),
 ];

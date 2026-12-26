@@ -269,6 +269,16 @@ export function Scene3D(props: Props) {
   useEffect(() => {
     if (props.skipSignal > 0) { apiRef.current?.skipIntro(); setIntroRunning(false); }
   }, [props.skipSignal]);
+  useEffect(() => {
+    // Card heights are measured and cached; re-measure once the Arabic
+    // font arrives so wrapping changes never leave a stale height.
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (!live) return;
+      for (const el of labelRefs.current.values()) { delete el.dataset.w; delete el.dataset.h; }
+    }).catch(() => { /* measurement cache stays as-is */ });
+    return () => { live = false; };
+  }, []);
 
   if (fallback) {
     const items = props.categoryItems ?? props.trays;
@@ -290,7 +300,7 @@ export function Scene3D(props: Props) {
     );
   }
 
-  const panEnabled = mode === "category" && (props.categoryItems?.length ?? 0) > 12;
+  const panEnabled = mode === "category" && (props.categoryItems?.length ?? 0) > 8;
   return (
     <div
       ref={hostRef}
@@ -767,7 +777,7 @@ function buildScene(
     img.src = url;
   }
 
-  function makeDish(item: SceneItem, kind: "tray" | "cat", img: string, priority?: "high" | "low"): DishObj {
+  function makeDish(item: SceneItem, kind: "tray" | "cat", img: string, priority?: "high" | "low", tiltFood = kind === "cat"): DishObj {
     const group = new THREE.Group();
     const spin = new THREE.Group();
     group.add(spin);
@@ -846,7 +856,15 @@ function buildScene(
     });
     const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : flatGeo, foodMat);
     food.name = "food";
-    food.position.y = vessel === "tray" ? spec.foodY : 0.03;
+    // Category dishes tilt up toward the camera so the picture keeps its
+    // natural proportions instead of being squashed flat by the carpet's
+    // perspective; the near edge stays resting on the cloth.
+    if (tiltFood && vessel !== "tray") {
+      food.rotation.x = 0.52;
+      food.position.y = 0.38;
+    } else {
+      food.position.y = vessel === "tray" ? spec.foodY : 0.03;
+    }
     const picScale = vessel === "tray" ? spec.foodScale : 1;
     const picW = vessel === "tray" ? 2.58 : 1.86;
     food.scale.set(picW * picScale, 1, picW * picScale);
@@ -858,8 +876,8 @@ function buildScene(
     });
     const blob = new THREE.Mesh(blobGeo, blobMat);
     // shadow falls away from the side key, slightly elliptical
-    blob.position.set(-0.18, 0.015, -0.1);
-    blob.scale.set(1.1, 1, 0.94);
+    blob.position.set(-0.1, 0.015, -0.06);
+    blob.scale.set(0.72, 1, 0.62);
     blob.renderOrder = 1;
     group.add(blob);
     scene.add(group);
@@ -939,7 +957,7 @@ function buildScene(
   let introNotified = false;
   let lastCategoryId: number | null = null;
   let panX = 0, panTargetX = 0, panMin = 0, panMax = 0;
-  let gridCols = 3, gridPitchX = 3.15;
+  let gridCols = 2, gridPitchX = 2.62, gridRows = 1;
   const camPos = new THREE.Vector3(0, 16, 22);
   const camTarget = new THREE.Vector3(0, 0, 2);
   let camInit = false;
@@ -958,15 +976,19 @@ function buildScene(
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
-    gridCols = count <= 2 ? 2 : 3;
-    gridPitchX = 2.9;
-    // Deep row pitch + smaller dishes: the gap under every dish must hold
-    // its full wrapped name (long mixes wrap to three lines) and its price
-    // plate clear of the dish below — no overlap, no clipped prices.
-    const R = gridCols === 2 ? 1.3 : 1.03;
-    const pitchZ = gridCols === 2 ? 4.6 : 3.3;
+    // Two dishes deep, never three: with three deep rows the dish plus
+    // its full name/price card cannot fit between the carpet bands at
+    // phone width — cards rode over the dishes and the edge rows were
+    // eaten by the bands. Two deep rows leave a real gap under every
+    // dish for its whole card, and longer categories pan along the
+    // carpet instead of shrinking or clipping.
+    gridCols = 2;
+    gridPitchX = 2.62;
+    const R = count <= 2 ? 1.25 : 1.05;
+    const pitchZ = 3.85;
     const row0X = 11.8;
     const rows = Math.max(1, Math.ceil(count / gridCols));
+    gridRows = rows;
     items.forEach((item, i) => {
       const row = Math.floor(i / gridCols);
       const col = i % gridCols;
@@ -974,12 +996,14 @@ function buildScene(
       // first item top-right of its block; reading runs down each column,
       // then advances along the carpet (+x) like the reference sofra
       const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ - 0.7; // shifted back so front labels stay on the carpet
+      const z = (col - (inRow - 1) / 2) * pitchZ - 0.5;
       let dish = catDishes.get(item.id);
       if (!dish) {
         dish = makeDish(item, "cat", item.img, "high");
-        dish.flyAt = reduced ? -1 : time + Math.min(i, 22) * 0.045;
-        dish.flyDur = 0.8;
+        // Near-instant appearance: a long staggered fly-in reads as
+        // "the pictures take two seconds to load" even when cached.
+        dish.flyAt = reduced ? -1 : time + Math.min(i, 8) * 0.02;
+        dish.flyDur = 0.45;
         dish.group.position.set(x, 6, z);
         catDishes.set(item.id, dish);
       }
@@ -1036,7 +1060,7 @@ function buildScene(
     } else if (!detail || detail.dish.item.id !== sel.id) {
       if (detail) disposeDish(detail.dish);
       const source = trays.get(sel.id) ?? catDishes.get(sel.id);
-      const dish = makeDish(sel, "cat", p.detailImg ?? sel.img, "high");
+      const dish = makeDish(sel, "cat", p.detailImg ?? sel.img, "high", false);
       dish.landed = true;
       dish.blob.visible = false; // it floats tilted; no cloth shadow under it
       const startPos = source ? source.group.position.clone() : new THREE.Vector3(0, 0.4, 2);
@@ -1084,8 +1108,15 @@ function buildScene(
       dist = fit(8.6, portrait ? 3.0 : 3.6);
       elevDeg = 50;
     } else if (p.categoryItems) {
-      target = new THREE.Vector3(panX, 0, 0.35);
-      dist = fit(9.6, portrait ? 4.5 : 4.35);
+      target = new THREE.Vector3(panX, 0, -0.5);
+      // Fit the actual visible block (up to four columns of dishes plus
+      // their cards) so edge dishes are never clipped by the screen.
+      const visibleCols = Math.min(gridRows, 4);
+      // +2.95 (not just the dish diameter): front-row dishes are
+      // magnified by perspective and clipped at the screen edge with
+      // a tighter fit.
+      const fitW = (visibleCols - 1) * gridPitchX + 2.95;
+      dist = fit(Math.max(fitW, 7.6), portrait ? 4.3 : 4.1);
       elevDeg = portrait ? 52 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
@@ -1168,8 +1199,10 @@ function buildScene(
     const gs = Math.max(0.2, dish.group.scale.x);
     dish.blob.position.y = (0.015 - hgt) / gs;
     const spread = 1 + Math.min(0.55, hgt * 0.09);
-    dish.blob.scale.set(1.1 * spread, 1, 0.94 * spread);
-    dish.blobMat.opacity = clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
+    // Small, soft contact shadow hugging the dish — never a big dark
+    // halo spreading across the carpet.
+    dish.blob.scale.set(0.72 * spread, 1, 0.62 * spread);
+    dish.blobMat.opacity = 0.55 * clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
     // HTML label projected from the dish
     const el = labelRefs.get(dish.key);
     if (!el) return;
@@ -1182,8 +1215,11 @@ function buildScene(
     const pos = dish.group.position;
     const center = project(pos.x, 0.3, pos.z);
     const edge = project(pos.x + dish.R, 0.1, pos.z);
-    const front = project(pos.x, 0.1, pos.z + dish.R);
-    const back = project(pos.x, 0.1, pos.z - dish.R);
+    // Category pictures are shallower than their full radius; project
+    // the picture's own front edge so the card hugs the dish.
+    const depthR = dish.kind === "cat" ? dish.R * 0.8 : dish.R;
+    const front = project(pos.x, 0.1, pos.z + depthR);
+    const back = project(pos.x, 0.1, pos.z - depthR);
     // The name+price plate is wider than the dish so long names wrap in
     // a few balanced lines, but capped so neighbouring plates never
     // touch; its height is estimated from the wrapped line count so the
@@ -1191,28 +1227,45 @@ function buildScene(
     const wide = viewW > 700;
     // Plate width follows the dish's own projected diameter, so the
     // back row's plates are narrower than the front row's and no two
-    // neighbouring plates ever touch or overlap.
+    // neighbouring plates ever touch or overlap. Category cards run
+    // wider than the dish so long names wrap in fewer lines.
     const diamPx = Math.abs(edge.x - center.x) * 2;
     const widthPx = clamp(
-      diamPx * (dish.kind === "tray" ? 1.12 : 0.98),
-      64, dish.kind === "tray" ? (wide ? 190 : 112) : (wide ? 150 : 92));
+      diamPx * (dish.kind === "tray" ? 1.12 : 1.3),
+      64, dish.kind === "tray" ? (wide ? 190 : 112) : (wide ? 150 : 96));
     const dishH = Math.abs(front.y - back.y);
-    const nameFont = dish.kind === "tray" ? (wide ? 15 : 10.5) : (wide ? 12.5 : 10.5);
-    const lines = clamp(Math.ceil((dish.item.name.length * nameFont * 0.55) / Math.max(40, widthPx - 14)), 1, 5);
-    const labelH = lines * nameFont * 1.2 + (dish.kind === "tray" && wide ? 22 : 16) + 5;
+    // Measure the real card height at this width (cached per width):
+    // estimating wrapped Arabic lines under-counted, so tall cards
+    // grew upward over the food. With the true height the card sits
+    // fully under the dish, never on top of it.
+    el.style.width = `${widthPx.toFixed(0)}px`;
+    const widthKey = widthPx.toFixed(0);
+    let labelH = Number(el.dataset.h ?? 0);
+    if (el.dataset.w !== widthKey || !labelH) {
+      const card = el.firstElementChild as HTMLElement | null;
+      labelH = card ? card.offsetHeight : 44;
+      el.dataset.w = widthKey;
+      el.dataset.h = String(labelH);
+    }
     const h = dishH + labelH;
     const cx = clamp(center.x, widthPx / 2 + 2, Math.max(widthPx / 2 + 2, viewW - widthPx / 2 - 2));
-    // Plate top sits just under the dish's front edge (separate card,
-    // not burying the food), and the whole plate stays inside the
-    // scene — never clipped by the carpet band or the strip below.
-    const cy = clamp(center.y + labelH / 2 + dishH * 0.24,
-      labelH / 2 + 4, Math.max(labelH / 2 + 4, viewH - labelH / 2 - 6));
+    // Category card top sits just under the dish's front edge; tray
+    // cards keep their tuned offset. Either way the whole card stays
+    // inside the scene — never clipped by a band or the strip below.
+    let topY: number;
+    if (dish.kind === "cat") {
+      topY = front.y + 3 - dishH;
+      topY = Math.min(topY, viewH - 4 - h);
+    } else {
+      const cy = clamp(center.y + labelH / 2 + dishH * 0.24,
+        labelH / 2 + 4, Math.max(labelH / 2 + 4, viewH - labelH / 2 - 6));
+      topY = cy - h / 2;
+    }
     // offscreen uses the unclamped centre, so dishes panned out of view
     // hide their plates instead of piling them up on the screen edge
-    const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || cy < -70 || cy > viewH + 70;
-    el.style.width = `${widthPx.toFixed(0)}px`;
+    const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || topY < -160 || topY > viewH + 70;
     el.style.height = `${h.toFixed(0)}px`;
-    el.style.transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px)`;
+    el.style.transform = `translate(${(cx - widthPx / 2).toFixed(1)}px, ${topY.toFixed(1)}px)`;
     el.style.opacity = offscreen ? "0" : fade.toFixed(2);
     el.style.pointerEvents = !offscreen && fade > 0.6 && dish.item.available ? "auto" : "none";
   }
@@ -1278,7 +1331,7 @@ function buildScene(
     if (!camInit || reduced) {
       camPos.copy(want.pos); camTarget.copy(want.target); camInit = true;
     } else {
-      const k = 1 - Math.exp(-dt * (introDone ? 2.7 : 5));
+      const k = 1 - Math.exp(-dt * (introDone ? 4.2 : 5));
       camPos.lerp(want.pos, k);
       camTarget.lerp(want.target, k);
     }
