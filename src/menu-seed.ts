@@ -11,23 +11,29 @@ export const SEED_INFO = {
     "فرع العبور: جمعية عرابي بوابة 1 خط 2 - بوابة 6 خط أحمد بدوي",
   ],
 };
+// Tray-builder components are priced from the printed menu, never a flat
+// rate: kitchen items at their printed price (سمبوسك 60، ورق عنب 75،
+// ملوخية 70، شوربة عنتر 50، عيش تميس 25، مكسرات من 100، ربع ممبار =
+// ربع الكيلو 300/4), and proteins split out of the printed mixes so a
+// built tray totals the printed mix (قاعدة بسمتي 45 + ربع فرخة 95 +
+// ثمن كفتة 75 = 215، ومع ثمن طرب 90 = 230؛ فرد حمام 150 + أرز 45 = 195).
 export const SEED_TRAY: { kind: "base" | "component"; name: string; price: number }[] = [
   { kind: "base", name: "قاعدة أرز بسمتي", price: 45 },
   { kind: "base", name: "قاعدة أرز مصري", price: 40 },
   { kind: "base", name: "قاعدة فتة سادة", price: 50 },
   { kind: "base", name: "صينية رز بـ250 جنيه", price: 250 },
   { kind: "base", name: "صينية رز بـ350 جنيه", price: 350 },
-  { kind: "component", name: "ربع فرخة مشوي", price: 50 },
-  { kind: "component", name: "ثمن كفتة", price: 50 },
-  { kind: "component", name: "ثمن طرب", price: 50 },
-  { kind: "component", name: "فرد حمام محشي", price: 50 },
-  { kind: "component", name: "ربع ممبار", price: 50 },
-  { kind: "component", name: "سمبوسك 4 قطع", price: 50 },
-  { kind: "component", name: "طبق ورق عنب", price: 50 },
-  { kind: "component", name: "ملوخية سادة", price: 50 },
+  { kind: "component", name: "ربع فرخة مشوي", price: 95 },
+  { kind: "component", name: "ثمن كفتة", price: 75 },
+  { kind: "component", name: "ثمن طرب", price: 90 },
+  { kind: "component", name: "فرد حمام محشي", price: 150 },
+  { kind: "component", name: "ربع ممبار", price: 75 },
+  { kind: "component", name: "سمبوسك 4 قطع", price: 60 },
+  { kind: "component", name: "طبق ورق عنب", price: 75 },
+  { kind: "component", name: "ملوخية سادة", price: 70 },
   { kind: "component", name: "شوربة عنتر", price: 50 },
-  { kind: "component", name: "عيش تميس", price: 50 },
-  { kind: "component", name: "إضافة مكسرات", price: 50 },
+  { kind: "component", name: "عيش تميس", price: 25 },
+  { kind: "component", name: "إضافة مكسرات", price: 100 },
 ];
 export const SEED_MENU: { name: string; slug: string; image: string; items: SeedItem[] }[] = [
   { name: "ميكسات حضرموت عنتر الشهية", slug: "mixes", image: "chicken", items: [

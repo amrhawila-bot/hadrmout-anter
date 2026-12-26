@@ -80,7 +80,7 @@ function initialState(): LocalState {
       sortOrder: itemIndex,
     })));
   // Match the approved site's tray order: the three small bases, then the
-  // 50-EGP additions, then the 250/350 rice-tray bases.
+  // additions at printed-menu prices, then the 250/350 rice-tray bases.
   const traySeed = [
     ...SEED_TRAY.slice(0, 3),
     ...SEED_TRAY.filter((t) => t.kind === "component"),
@@ -96,7 +96,7 @@ function initialState(): LocalState {
   }));
   return {
     version: 1,
-    pricesChecked: 1,
+    pricesChecked: 2,
     info: structuredClone(SEED_INFO),
     categories,
     items,
@@ -139,13 +139,15 @@ function normalizeState(value: unknown): LocalState | null {
   return normalized;
 }
 
-// One-time printed-menu price check (owner reported «الاسعار باظت»):
+// One-time printed-menu price check (owner reported «الاسعار باظت», then
+// «كل حاجه ب ٥٠ ازاي» — tray additions had a flat 50 rate; check v2
+// reprices them from the printed menu):
 // every seed item/tray option still present under its printed name gets
 // its printed price back, whatever an older stored state had. Names,
 // photos, availability, added items and every other admin edit stay;
 // after this runs once, admin price edits stick as before.
 function repairPrices(state: LocalState): LocalState {
-  if (state.pricesChecked === 1) return state;
+  if (state.pricesChecked === 2) return state;
   const slugById = new Map(state.categories.map((c) => [c.id, c.slug]));
   const seedPrice = new Map<string, Size[]>();
   for (const cat of SEED_MENU) {
@@ -167,7 +169,7 @@ function repairPrices(state: LocalState): LocalState {
     const price = seedTray.get(`${opt.kind}\n${opt.name}`);
     if (price !== undefined) opt.price = price;
   }
-  state.pricesChecked = 1;
+  state.pricesChecked = 2;
   try { saveState(state); } catch { /* repaired in memory at least */ }
   return state;
 }

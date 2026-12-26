@@ -590,6 +590,12 @@ function buildScene(
     }
     foodGeo.computeVertexNormals();
   }
+  // Non-tray dishes: the picture already shows the dish in its correct
+  // vessel (clay fakhara jar, clay tagine, plain plate, bowl, iron pan,
+  // parchment), so it lies flat and unwarped on the carpet with only its
+  // contact shadow — never a second 3D vessel under it (no fakhara in a
+  // plate, no tagine in a bowl).
+  const flatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // trays: the food is HEAPED in a tall mound rising well above the
   // iron tray's rim (الأكل بارز ومكوّم طالع من الصينية), never flat or
   // sunken inside it
@@ -731,6 +737,9 @@ function buildScene(
     if (vessel === "parchment") base.position.y = 0.018;
     base.castShadow = true;
     base.receiveShadow = true;
+    // Only iron trays get a 3D body; every other dish's picture carries
+    // its own vessel, so a 3D plate/pot under it would double the vessel.
+    base.visible = vessel === "tray";
     spin.add(base);
     let trimMat: THREE.MeshStandardMaterial | null = null;
     if (vessel === "tray") {
@@ -743,7 +752,7 @@ function buildScene(
       foot.position.y = 0.02;
       foot.castShadow = true;
       spin.add(foot);
-    } else if (vessel === "pan") {
+    } else if (vessel === "pan" && false) {
       const handle = new THREE.Mesh(panHandleGeo, baseMat);
       handle.position.set(1.22, 0.24, 0);
       handle.rotation.z = 0.1;
@@ -776,6 +785,7 @@ function buildScene(
     ao.position.y = spec.aoY;
     ao.scale.setScalar(vessel === "pot" ? 0.72 : vessel === "tray" ? 0.88 : 1);
     ao.renderOrder = 1;
+    ao.visible = vessel === "tray";
     spin.add(ao);
     // The food picture renders unlit with tone mapping off, so its
     // colours are exactly the picture's own — the same vivid colours
@@ -787,10 +797,11 @@ function buildScene(
       color: 0x9a6535, transparent: true, alphaTest: 0.45,
       side: THREE.DoubleSide, toneMapped: false, fog: false,
     });
-    const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : foodGeo, foodMat);
+    const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : flatGeo, foodMat);
     food.name = "food";
-    food.position.y = spec.foodY;
-    food.scale.set(1.86 * spec.foodScale, 1, 1.86 * spec.foodScale);
+    food.position.y = vessel === "tray" ? spec.foodY : 0.03;
+    const picScale = vessel === "tray" ? spec.foodScale : 1;
+    food.scale.set(1.86 * picScale, 1, 1.86 * picScale);
     food.castShadow = true;
     food.receiveShadow = true;
     spin.add(food);
@@ -806,7 +817,7 @@ function buildScene(
     scene.add(group);
     const dish: DishObj = {
       key: `${kind}-${item.id}`, item, kind, group, spin, foodMat, baseMat,
-      blob, blobMat, aoMat, nameMat, plateMat, trimMat, foodScale: spec.foodScale,
+      blob, blobMat, aoMat, nameMat, plateMat, trimMat, foodScale: vessel === "tray" ? spec.foodScale : 1,
       basePos: new THREE.Vector3(), R: 1, flyAt: 0, flyDur: 0.9, landed: false,
       dim: 1, dimTarget: 1, labelEl: null,
     };

@@ -758,7 +758,7 @@ function TrayBuilderSection({ sectionRef, data, bases, comps, base, onBase, coun
   // not in builder search. The bread section keeps every other menu
   // dish served «+ العيش» (whole/quarter chicken, kilo kofta, kilo
   // tarb, and any other «بالعيش» dish on the menu), at its real menu
-  // price, alongside the 50-EGP tray additions.
+  // price, alongside the tray additions at their printed-menu prices.
   const notTrayFood = (name: string) => /سندوتش|حواوشي/.test(name);
   const breadItems = data.items.filter(
     (i) => i.available && i.name.includes("العيش") && !notTrayFood(i.name));
