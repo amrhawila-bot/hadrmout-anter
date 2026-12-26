@@ -25,6 +25,7 @@ export type SceneItem = {
   img: string;
   available: boolean;
   vessel?: VesselKind;
+  size?: "center" | "main" | "small";
 };
 
 type Props = {
@@ -65,7 +66,7 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
 
 function carpetFieldTexture() {
   return canvasTexture(512, 512, (g) => {
-    g.fillStyle = "#8f0a16";
+    g.fillStyle = "#a30d1a";
     g.fillRect(0, 0, 512, 512);
     // woven noise
     for (let i = 0; i < 9000; i++) {
@@ -73,7 +74,7 @@ function carpetFieldTexture() {
       g.fillRect(Math.random() * 512, Math.random() * 512, 2, 1);
     }
     // subtle diamond lattice
-    g.strokeStyle = "rgba(255,241,207,.13)";
+    g.strokeStyle = "rgba(255,190,160,.16)";
     g.lineWidth = 1.4;
     const s = 64;
     for (let y = -1; y < 9; y++) for (let x = -1; x < 9; x++) {
@@ -81,7 +82,7 @@ function carpetFieldTexture() {
       g.beginPath();
       g.moveTo(cx, cy - s / 2); g.lineTo(cx + s / 2, cy); g.lineTo(cx, cy + s / 2); g.lineTo(cx - s / 2, cy);
       g.closePath(); g.stroke();
-      g.fillStyle = "rgba(255,213,30,.28)";
+      g.fillStyle = "rgba(255,213,30,.12)";
       g.beginPath(); g.arc(cx, cy, 2.2, 0, Math.PI * 2); g.fill();
     }
   });
@@ -90,23 +91,23 @@ function carpetFieldTexture() {
 function drawBand(g: CanvasRenderingContext2D, w: number, h: number) {
   g.fillStyle = "#1c0708";
   g.fillRect(0, 0, w, h);
-  g.fillStyle = "#ffd51e";
-  g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
+  g.fillStyle = "#e8761e";
+  g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
   const step = h * 1.15;
   for (let x = step / 2; x < w + step; x += step) {
     const cy = h / 2, r = h * 0.34;
     // cream diamond with red/gold core, triangles between
-    g.fillStyle = "#fff1cf";
+    g.fillStyle = "#ffffff";
     g.beginPath();
     g.moveTo(x, cy - r); g.lineTo(x + r, cy); g.lineTo(x, cy + r); g.lineTo(x - r, cy);
     g.closePath(); g.fill();
-    g.fillStyle = "#9e0b18";
+    g.fillStyle = "#e8761e";
     g.beginPath();
     g.moveTo(x, cy - r * 0.55); g.lineTo(x + r * 0.55, cy); g.lineTo(x, cy + r * 0.55); g.lineTo(x - r * 0.55, cy);
     g.closePath(); g.fill();
-    g.fillStyle = "#ffd51e";
+    g.fillStyle = "#170607";
     g.beginPath(); g.arc(x, cy, r * 0.2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#fff1cf";
+    g.fillStyle = "#e8761e";
     const tx = x + step / 2;
     g.beginPath();
     g.moveTo(tx - r * 0.5, cy - r * 0.8); g.lineTo(tx + r * 0.5, cy - r * 0.8); g.lineTo(tx, cy);
@@ -127,7 +128,7 @@ function rollSideTexture() {
   // u = around the roll, v = along its length: red field, heritage bands
   // near both ends like the reference roll.
   return canvasTexture(512, 1024, (g) => {
-    g.fillStyle = "#8f0a16";
+    g.fillStyle = "#a30d1a";
     g.fillRect(0, 0, 512, 1024);
     for (let i = 0; i < 7000; i++) {
       g.fillStyle = Math.random() > 0.5 ? "rgba(255,180,150,.05)" : "rgba(40,0,5,.08)";
@@ -154,18 +155,37 @@ function rollSideTexture() {
     }
     g.drawImage(band, 0, 46);
     g.drawImage(band, 0, 1024 - 118);
+    g.drawImage(band, 0, 1024 - 330);
   });
 }
 
 function rollCapTexture() {
   return canvasTexture(512, 512, (g) => {
-    g.fillStyle = "#8f0a16";
+    g.fillStyle = "#a30d1a";
     g.fillRect(0, 0, 512, 512);
-    // spiral of rolled cloth
+    // spiral of rolled cloth with heritage diamond rings, like the
+    // reference roll end facing the camera
     for (let r = 248; r > 18; r -= 17) {
-      g.strokeStyle = r % 34 < 17 ? "#a30d1a" : "#7d0a16";
+      g.strokeStyle = r % 34 < 17 ? "#b51222" : "#7d0a16";
       g.lineWidth = 15;
       g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke();
+    }
+    for (const ringR of [228, 168]) {
+      g.strokeStyle = "#170607"; g.lineWidth = 34;
+      g.beginPath(); g.arc(256, 256, ringR, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = "#ffd51e"; g.lineWidth = 3;
+      g.beginPath(); g.arc(256, 256, ringR - 18, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(256, 256, ringR + 18, 0, Math.PI * 2); g.stroke();
+      const n = ringR > 200 ? 18 : 14;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const cx = 256 + Math.cos(a) * ringR, cy = 256 + Math.sin(a) * ringR;
+        g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 4);
+        g.fillStyle = i % 2 ? "#fff1cf" : "#ffd51e";
+        g.fillRect(-9, -9, 18, 18);
+        g.fillStyle = "#b51222"; g.fillRect(-4.5, -4.5, 9, 9);
+        g.restore();
+      }
     }
     // diamond medallion at the core, like the reference roll end
     const diamond = (r: number, fill: string) => {
@@ -326,7 +346,10 @@ export function Scene3D(props: Props) {
       onPointerCancel={() => { dragRef.current = null; }}
       onWheel={(e) => { if (panEnabled) { apiRef.current?.panBy(-e.deltaY * 0.6); setPanned(true); } }}
       onClickCapture={(e) => {
-        if (suppressClickRef.current) { e.preventDefault(); e.stopPropagation(); }
+        if (suppressClickRef.current) { e.preventDefault(); e.stopPropagation(); return; }
+        if (introRunning && (e.target as HTMLElement).tagName === "CANVAS") {
+          apiRef.current?.skipIntro(); setIntroRunning(false);
+        }
       }}
     >
       {labelItems.map(({ key, item, kind }) => (
@@ -344,17 +367,21 @@ export function Scene3D(props: Props) {
           className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
           style={{ opacity: 0, pointerEvents: "none" }}
         >
-          <span className="block w-full rounded-lg border border-[#ffd51e]/25 bg-[#1c0708]/72 px-1.5 py-[3px] shadow-[0_4px_14px_rgba(0,0,0,.55)] backdrop-blur-[2px]">
+          <span className="block w-full px-0.5 [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_2px_10px_rgba(0,0,0,.8)]">
             <span
               className={`block w-full text-center font-extrabold text-balance break-words text-[#ffd51e] ${
-                kind === "tray" ? "text-[10.5px] leading-[12.5px] sm:text-[15px] sm:leading-[18px]"
+                item.size === "center" ? "text-[13px] leading-[15px] sm:text-[17px] sm:leading-[20px]"
+                : item.size === "small" ? "text-[9.5px] leading-[11px] sm:text-[11px] sm:leading-[13px]"
+                : kind === "tray" ? "text-[11px] leading-[13px] sm:text-[14px] sm:leading-[17px]"
                   : "text-[10.5px] leading-[12.5px] sm:text-[12.5px] sm:leading-[15px]"}`}
             >
               {item.name}
             </span>
             <span className={`block text-center font-black text-[#fffaf0] ${
-              kind === "tray" ? "text-[13px] leading-[16px] sm:text-[19px] sm:leading-[22px]" : "text-[13.5px] leading-[16px]"}`}>
-              {item.available ? <>{num(item.price)} <span className="text-[9.5px] font-extrabold text-[#ffd51e] sm:text-[11px]">ج.م</span></> : "غير متوفر"}
+              item.size === "center" ? "text-[16px] leading-[18px] sm:text-[21px] sm:leading-[24px]"
+              : item.size === "small" ? "text-[11.5px] leading-[13px] sm:text-[13px] sm:leading-[15px]"
+              : kind === "tray" ? "text-[13.5px] leading-[16px] sm:text-[17px] sm:leading-[20px]" : "text-[13.5px] leading-[16px]"}`}>
+              {item.available ? <>{num(item.price)} <span className="text-[9px] font-extrabold text-[#ffd51e] sm:text-[10.5px]">ج.م</span></> : "غير متوفر"}
             </span>
           </span>
         </button>
@@ -362,12 +389,12 @@ export function Scene3D(props: Props) {
       {introRunning && (
         <button type="button"
           onClick={() => { apiRef.current?.skipIntro(); setIntroRunning(false); }}
-          className="absolute bottom-3 left-3 z-20 rounded-md bg-[#1c0708]/60 px-3 py-1.5 text-xs font-bold text-[#fff1cf] backdrop-blur">
+          className="absolute bottom-14 left-3 z-20 rounded-md bg-[#1c0708]/60 px-3 py-1.5 text-xs font-bold text-[#fff1cf] backdrop-blur">
           تخطي الافتتاحية
         </button>
       )}
       {panEnabled && !panned && (
-        <p className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] backdrop-blur">
+        <p className="pointer-events-none absolute bottom-14 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] backdrop-blur">
           اسحب لفوق وتحت عشان تشوف باقي الأطباق
         </p>
       )}
@@ -454,73 +481,108 @@ function buildScene(
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // the wide patterned carpet: field + heritage diamond bands on its edges.
-  // It runs far back so category regions live along it like the video.
+  // The patterned red carpet fills the whole frame like the reference:
+  // a vivid red field with heritage diamond bands framing its edges.
+  // The field runs far along +x so category regions live on the same
+  // cloth; the bands are repositioned per mode/aspect in frame() so the
+  // frame always sits at the visible carpet edge.
   const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -100);
   const carpetMats: THREE.Material[] = [];
   const fieldTex = carpetFieldTexture();
   fieldTex.wrapS = fieldTex.wrapT = THREE.RepeatWrapping;
-  fieldTex.repeat.set(18, 4.4);
-  // Deep rich red cloth (owner: «أحمر صريح غني أو اسمر، مش وردي فاتح»):
-  // a dark red field with only a whisper of emissive, so the lights
-  // render it a true deep red like the reference — never pink or pale —
-  // while shadows still fall across it.
+  fieldTex.repeat.set(20, 9);
   const fieldMat = new THREE.MeshStandardMaterial({
-    map: fieldTex, emissive: 0xffffff, emissiveMap: fieldTex, emissiveIntensity: 0.16,
+    map: fieldTex, emissive: 0xffffff, emissiveMap: fieldTex, emissiveIntensity: 0.24,
     roughness: 0.96, metalness: 0, envMapIntensity: 0.22, clippingPlanes: [clipPlane], clipShadows: true,
   });
   carpetMats.push(fieldMat);
-  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(44, 10.2).rotateX(-Math.PI / 2), fieldMat);
-  carpet.position.set(12.5, 0, 0);
+  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), fieldMat);
+  carpet.position.set(0, 0, 0);
   carpet.receiveShadow = true;
   scene.add(carpet);
 
   const bandTex = bandTexture();
-  const mkBand = (w: number, d: number, x: number, z: number, repeat: number, rotated: boolean) => {
+  const bandGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const mkBand = (rotated: boolean) => {
     const tex = bandTex.clone();
     tex.needsUpdate = true;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    if (rotated) { tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2; tex.repeat.set(repeat, 1); }
-    else tex.repeat.set(repeat, 1);
+    if (rotated) { tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2; }
     const mat = new THREE.MeshStandardMaterial({
-      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18,
+      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22,
       roughness: 0.92, metalness: 0, envMapIntensity: 0.22, clippingPlanes: [clipPlane], clipShadows: true,
     });
     carpetMats.push(mat);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
-    mesh.position.set(x, 0.012, z);
+    const mesh = new THREE.Mesh(bandGeo, mat);
+    mesh.position.y = 0.012;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    return mesh;
+    return { mesh, tex };
   };
-  mkBand(44, 0.66, 12.5, 4.77, 24, false);     // front edge (toward viewer)
-  mkBand(44, 0.66, 12.5, -4.77, 24, false);    // far edge
-  mkBand(0.66, 10.2, -9.17, 0, 6, true);       // sides
-  mkBand(0.66, 10.2, 34.17, 0, 6, true);
-
-  // cloth thickness: a dark skirt under the carpet's front edge so the
-  // tilted sofra reads as fabric lying on the floor, not a flat poster
+  const bandFront = mkBand(false);
+  const bandBack = mkBand(false);
+  const bandLeft = mkBand(true);
+  const bandRight = mkBand(true);
+  // cloth thickness under the front edge
   const skirtMat = new THREE.MeshStandardMaterial({
     color: 0x4d060e, roughness: 1, metalness: 0, clippingPlanes: [clipPlane], clipShadows: true,
   });
   carpetMats.push(skirtMat);
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 0.12), skirtMat);
-  skirt.position.set(12.5, -0.08, 5.12);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), skirtMat);
   scene.add(skirt);
+  function layoutCarpetFrame(mode: string, aspect: number) {
+    let cx: number, lenX: number, bandZ: number, leftX: number, rightX: number;
+    // a tray opened from the full sofra keeps the full carpet behind it;
+    // only category regions use the long carpet frame
+    const fullFrame = mode === "full"
+      || (mode === "detail" && detail !== null && detail.startPos.x < 8);
+    if (fullFrame) {
+      const lay = sofraLayout(aspect);
+      bandZ = lay.halfD + 0.62;
+      leftX = -(lay.halfW + 0.62);
+      rightX = lay.halfW + 0.62;
+      cx = 0; lenX = rightX - leftX + 0.7;
+    } else {
+      bandZ = 6.6; leftX = 8.4; rightX = 38.6;
+      cx = (leftX + rightX) / 2; lenX = rightX - leftX + 0.7;
+    }
+    const sideLen = bandZ * 2 + 0.7;
+    carpet.position.set(cx, 0, 0);
+    carpet.scale.set(lenX, 1, sideLen);
+    fieldTex.repeat.set(lenX / 2.6, sideLen / 2.6);
+    bandFront.mesh.position.set(cx, 0.012, bandZ);
+    bandFront.mesh.scale.set(lenX, 1, 0.66);
+    bandFront.tex.repeat.set(lenX / 2.2, 1);
+    bandBack.mesh.position.set(cx, 0.012, -bandZ);
+    bandBack.mesh.scale.set(lenX, 1, 0.66);
+    bandBack.tex.repeat.set(lenX / 2.2, 1);
+    bandLeft.mesh.position.set(leftX, 0.012, 0);
+    bandLeft.mesh.scale.set(0.66, 1, sideLen);
+    bandLeft.tex.repeat.set(sideLen / 2.2, 1);
+    bandRight.mesh.position.set(rightX, 0.012, 0);
+    bandRight.mesh.scale.set(0.66, 1, sideLen);
+    bandRight.tex.repeat.set(sideLen / 2.2, 1);
+    skirt.position.set(cx, -0.08, bandZ + 0.36);
+    skirt.scale.set(lenX, 0.16, 0.12);
+  }
 
-  // the unrolling carpet roll: a real cylinder with patterned side + end caps
-  const rollDir = new THREE.Vector3(-1, 0, 0); // travel: right -> left, carpet spreads across the width
-  const rollAxis = new THREE.Vector3(0, 0, 1);
+  // The opening, exactly like the reference: one huge diagonal roll
+  // (axis running top-left to bottom-right, medallion end facing the
+  // camera at the bottom-right) travels toward the top-right corner,
+  // thinning as it goes, and the carpet spreads out behind its seam
+  // until it fills the frame. Then the dishes fly in and land.
+  const rollDir = new THREE.Vector3(0.7071, 0, -0.7071); // travel: toward top-right
+  const rollAxis = new THREE.Vector3(0.7071, 0, 0.7071);
   const rollGroup = new THREE.Group();
   rollGroup.rotation.y = Math.atan2(rollAxis.x, rollAxis.z);
   const rollSpin = new THREE.Group();
   rollGroup.add(rollSpin);
   const rollSide = new THREE.Mesh(
-    new THREE.CylinderGeometry(1, 1, 10.6, 56, 1, true).rotateX(Math.PI / 2),
+    new THREE.CylinderGeometry(1, 1, 31, 56, 1, true).rotateX(Math.PI / 2),
     (() => {
       const t = rollSideTexture(); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
       return new THREE.MeshStandardMaterial({
-        map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.18,
+        map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22,
         roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
       });
     })(),
@@ -532,11 +594,11 @@ function buildScene(
     const cap = new THREE.Mesh(
       new THREE.CircleGeometry(1, 48),
       new THREE.MeshStandardMaterial({
-        map: capTex, emissive: 0xffffff, emissiveMap: capTex, emissiveIntensity: 0.18,
+        map: capTex, emissive: 0xffffff, emissiveMap: capTex, emissiveIntensity: 0.22,
         roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
       }),
     );
-    cap.position.z = side * 5.3;
+    cap.position.z = side * 15.5;
     if (side < 0) cap.rotation.y = Math.PI;
     rollSpin.add(cap);
   }
@@ -956,7 +1018,7 @@ function buildScene(
   const catDishes = new Map<number, DishObj>();
   let detail: { dish: DishObj; startPos: THREE.Vector3; startR: number; t: number; img: string } | null = null;
   let time = 0;
-  const UNROLL = 0.7;
+  const UNROLL = 1.35;
   let introDone = reduced;
   let introNotified = false;
   let lastCategoryId: number | null = null;
@@ -967,30 +1029,54 @@ function buildScene(
   let camInit = false;
   let viewW = 1, viewH = 1;
 
-  // rows spread deeper apart so, at the tilted camera angle, the back
-  // row's names clear both their own tray and the front row's rims
-  // Back row nearly as big as the front (perspective already shrinks
-  // it), both rows well inside the carpet bands so no tray or name
-  // plate is ever clipped by an edge.
-  const TRAY_LAYOUT = [
-    { x: -5.05, z: -3.3, R: 1.57 }, { x: -1.68, z: -3.3, R: 1.57 },
-    { x: 1.68, z: -3.3, R: 1.57 }, { x: 5.05, z: -3.3, R: 1.57 },
-    { x: -3.55, z: 1.35, R: 1.68 }, { x: 0, z: 1.35, R: 1.68 }, { x: 3.55, z: 1.35, R: 1.68 },
-  ];
+  // The full sofra like the reference frame: one huge tray in the
+  // centre, eight big dishes around it, and rows of small bowls along
+  // the top and bottom edges of the carpet. Portrait phones get the
+  // same composition turned tall; wide screens get it spread across.
+  type Slot = { x: number; z: number; R: number };
+  function sofraLayout(aspect: number): { slots: Slot[]; halfW: number; halfD: number } {
+    if (aspect >= 1.3) {
+      const mains: Slot[] = [
+        { x: -7.9, z: -2.0, R: 1.34 }, { x: -4.35, z: -2.1, R: 1.4 },
+        { x: 4.35, z: -2.1, R: 1.4 }, { x: 7.9, z: -2.0, R: 1.34 },
+        { x: -7.9, z: 2.2, R: 1.4 }, { x: -4.35, z: 2.3, R: 1.46 },
+        { x: 4.35, z: 2.3, R: 1.46 }, { x: 7.9, z: 2.2, R: 1.34 },
+      ];
+      const smallX = [-8.9, -5.35, -1.8, 1.8, 5.35, 8.9];
+      const small: Slot[] = [
+        ...smallX.map((x) => ({ x, z: -4.6, R: 0.74 })),
+        ...smallX.map((x) => ({ x, z: 4.55, R: 0.72 })),
+      ];
+      return { slots: [{ x: 0, z: 0.1, R: 2.1 }, ...mains, ...small], halfW: 10.4, halfD: 5.6 };
+    }
+    const sx = clamp(aspect / 0.5, 1, 1.9);
+    const sz = clamp(0.5 / Math.max(aspect, 0.3), 0.62, 1);
+    const P = (x: number, z: number, R: number): Slot => ({ x: x * sx, z: z * sz, R });
+    const mains: Slot[] = [
+      P(-2.42, -5.65, 1.16), P(2.42, -5.65, 1.16),
+      P(-2.42, -3.15, 1.24), P(2.42, -3.15, 1.24),
+      P(-2.42, 3.7, 1.24), P(2.42, 3.7, 1.24),
+      P(-2.42, 6.05, 1.18), P(2.42, 6.05, 1.18),
+    ];
+    const smallX = [-3.4, -1.14, 1.14, 3.4];
+    const small: Slot[] = [
+      ...smallX.map((x) => P(x, -8.85, 0.6)),
+      ...smallX.map((x) => P(x, -7.55, 0.6)),
+      ...smallX.map((x) => P(x, 7.9, 0.62)),
+    ];
+    return { slots: [P(0, 0.5, 1.86), ...mains, ...small], halfW: 4.55 * sx, halfD: 8.7 * sz };
+  }
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
-    // Two dishes deep, never three: with three deep rows the dish plus
-    // its full name/price card cannot fit between the carpet bands at
-    // phone width — cards rode over the dishes and the edge rows were
-    // eaten by the bands. Two deep rows leave a real gap under every
-    // dish for its whole card, and longer categories pan along the
-    // carpet instead of shrinking or clipping.
-    gridCols = 2;
-    gridPitchX = 2.62;
-    const R = count <= 2 ? 1.25 : 1.05;
-    const pitchZ = 3.85;
-    const row0X = 11.8;
+    // Three dishes deep on the full-height carpet, like the reference
+    // category grid; longer categories pan along the carpet instead of
+    // shrinking or clipping. Tiny name+price under each dish.
+    gridCols = 3;
+    gridPitchX = 2.78;
+    const R = count <= 3 ? 1.3 : 1.04;
+    const pitchZ = 3.95;
+    const row0X = 12.4;
     const rows = Math.max(1, Math.ceil(count / gridCols));
     gridRows = rows;
     items.forEach((item, i) => {
@@ -1000,7 +1086,7 @@ function buildScene(
       // first item top-right of its block; reading runs down each column,
       // then advances along the carpet (+x) like the reference sofra
       const x = row0X + row * gridPitchX;
-      const z = (col - (inRow - 1) / 2) * pitchZ - 0.5;
+      const z = (col - (inRow - 1) / 2) * pitchZ;
       let dish = catDishes.get(item.id);
       if (!dish) {
         dish = makeDish(item, "cat", item.img, "high");
@@ -1024,8 +1110,8 @@ function buildScene(
     }
     const lastRowX = row0X + (rows - 1) * gridPitchX;
     const centerX = row0X + ((rows - 1) / 2) * gridPitchX;
-    panMin = rows <= 4 ? centerX : row0X + 1.55 * gridPitchX;
-    panMax = rows <= 4 ? centerX : Math.max(panMin, lastRowX - 1.55 * gridPitchX);
+    panMin = rows <= 3 ? centerX : row0X + gridPitchX;
+    panMax = rows <= 3 ? centerX : Math.max(panMin, lastRowX - gridPitchX);
     panTargetX = clamp(panTargetX, panMin, panMax);
     if (lastCategoryId !== propsRef.current.categoryId) panTargetX = panMin;
     panX = clamp(panX, panMin - 4, panMax + 4);
@@ -1035,13 +1121,19 @@ function buildScene(
     needsRender = true;
     const p = propsRef.current;
     // trays (full sofra)
+    const lay = sofraLayout(viewW / Math.max(1, viewH));
     p.trays.forEach((item, i) => {
-      const slot = TRAY_LAYOUT[i] ?? { x: 0, z: 2, R: 1.2 };
+      const slot = lay.slots[i] ?? { x: 0, z: 2, R: 1.2 };
       let dish = trays.get(item.id);
       if (!dish) {
-        dish = makeDish(item, "tray", item.img);
-        dish.flyAt = reduced ? -1 : UNROLL + i * 0.04;
-        dish.flyDur = 0.55;
+        dish = makeDish(item, "tray", item.img, "high");
+        // centre tray lands first, then the big dishes around it, then
+        // the small bowls — the reference fly-in order
+        dish.flyAt = reduced ? -1
+          : item.size === "center" ? UNROLL * 0.78
+          : item.size === "main" ? UNROLL * 0.85 + (i - 1) * 0.07
+          : UNROLL * 1.12 + (i - 9) * 0.045;
+        dish.flyDur = 0.8;
         trays.set(item.id, dish);
       }
       dish.item = item;
@@ -1110,43 +1202,37 @@ function buildScene(
       Math.max(width / 2 / (tanHalf * aspect), halfH / tanHalf);
     let target: THREE.Vector3, dist: number, elevDeg: number;
     if (p.selected && detail) {
-      const srcX = clamp(detail.startPos.x, -4, 18);
-      target = new THREE.Vector3(srcX + 1.55, 0.55, 0.7);
-      dist = fit(8.6, portrait ? 3.0 : 3.6);
-      elevDeg = 50;
+      const srcX = detail.startPos.x < 8 ? 0 : clamp(detail.startPos.x, -6, 20);
+      target = new THREE.Vector3(srcX, 0.55, -0.4);
+      dist = fit(9.4, portrait ? 5.4 : 4.4);
+      elevDeg = 52;
     } else if (p.categoryItems) {
-      target = new THREE.Vector3(panX, 0, -0.5);
-      // Fit the actual visible block (up to four columns of dishes plus
-      // their cards) so edge dishes are never clipped by the screen.
-      const visibleCols = Math.min(gridRows, 4);
-      // +2.95 (not just the dish diameter): front-row dishes are
-      // magnified by perspective and clipped at the screen edge with
-      // a tighter fit.
-      const fitW = (visibleCols - 1) * gridPitchX + 3.2;
-      dist = fit(Math.max(fitW, 7.9), portrait ? 4.45 : 4.1);
-      elevDeg = portrait ? 52 : 50;
+      target = new THREE.Vector3(panX, 0, 0);
+      const visibleCols = Math.min(gridRows, 3);
+      const fitW = (visibleCols - 1) * gridPitchX + 3.4;
+      dist = fit(Math.max(fitW, portrait ? 9.4 : 11.5), portrait ? 6.6 : 5.4);
+      elevDeg = 54;
     } else {
-      target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
-      // on wide screens the trays spread along the strip (see frame())
-      // tilted like the video (50°) so the carpet foreshortens into a
-      // trapezoid and the tray walls/shadows show, not a top-down plan
-      dist = fit(13.5 * clamp(aspect / 1.35, 1, 1.42), 4.65);
-      elevDeg = 47;
+      // the carpet fills the frame, camera high like the reference so
+      // the dishes read round on the cloth
+      const lay = sofraLayout(aspect);
+      target = new THREE.Vector3(0, 0, portrait ? -1.2 : -0.25);
+      dist = fit(2 * lay.halfW + 1.1, lay.halfD + (portrait ? 2.85 : 1.45));
+      elevDeg = 57;
       if (!introDone) {
-        const t = easeInOut(clamp(time / UNROLL, 0, 1));
-        const introTarget = new THREE.Vector3(1.6, 0.9, 0.4);
+        // start low and close on the roll, then rise and pull back as
+        // the carpet spreads and the dishes fly in
+        const t = easeInOut(clamp(time / (UNROLL + 0.9), 0, 1));
+        const introTarget = new THREE.Vector3(-2.4, 0.9, 2.4);
         target.lerpVectors(introTarget, target, t);
-        dist = lerp(fit(10.4, 3.4), dist, t);
-        elevDeg = lerp(40, elevDeg, t);
+        dist = lerp(dist * 0.58, dist, t);
+        elevDeg = lerp(38, elevDeg, t);
       }
     }
     const elev = THREE.MathUtils.degToRad(elevDeg);
     const pos = new THREE.Vector3(
       target.x, target.y + Math.sin(elev) * dist, target.z + Math.cos(elev) * dist,
     );
-    if (!introDone && !p.selected && !p.categoryItems) {
-      pos.x += lerp(2.6, 0, easeInOut(clamp(time / UNROLL, 0, 1)));
-    }
     return { pos, target, dist, aspect, tanHalf };
   }
 
@@ -1238,8 +1324,8 @@ function buildScene(
     // wider than the dish so long names wrap in fewer lines.
     const diamPx = Math.abs(edge.x - center.x) * 2;
     const widthPx = clamp(
-      diamPx * (dish.kind === "tray" ? 1.12 : 1.3),
-      64, dish.kind === "tray" ? (wide ? 190 : 112) : (wide ? 150 : 96));
+      diamPx * (dish.item.size === "small" ? 1.3 : 1.18),
+      52, dish.item.size === "small" ? 86 : dish.kind === "tray" ? (wide ? 170 : 128) : (wide ? 140 : 108));
     const dishH = Math.abs(front.y - back.y);
     // Measure the real card height at this width (cached per width):
     // estimating wrapped Arabic lines under-counted, so tall cards
@@ -1259,15 +1345,8 @@ function buildScene(
     // Category card top sits just under the dish's front edge; tray
     // cards keep their tuned offset. Either way the whole card stays
     // inside the scene — never clipped by a band or the strip below.
-    let topY: number;
-    if (dish.kind === "cat") {
-      topY = front.y + 3 - dishH;
-      topY = Math.min(topY, viewH - 4 - h);
-    } else {
-      const cy = clamp(center.y + labelH / 2 + dishH * 0.24,
-        labelH / 2 + 4, Math.max(labelH / 2 + 4, viewH - labelH / 2 - 6));
-      topY = cy - h / 2;
-    }
+    let topY = front.y + 2 - dishH;
+    topY = Math.min(topY, viewH - 4 - h);
     // offscreen uses the unclamped centre, so dishes panned out of view
     // hide their plates instead of piling them up on the screen edge
     const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || topY < -160 || topY > viewH + 70;
@@ -1303,19 +1382,21 @@ function buildScene(
     const p = propsRef.current;
     const mode = p.selected ? "detail" : p.categoryItems ? "category" : "full";
 
-    // intro: the roll travels and thins, cloth revealed behind its seam
+    // intro: the huge diagonal roll travels to the top-right corner,
+    // thinning, cloth spreading behind its seam to fill the frame
     if (!introDone) {
       const t = clamp(time / UNROLL, 0, 1);
       const e = easeInOut(t);
-      const seam = new THREE.Vector3(9.6, 0, 0).addScaledVector(rollDir, e * 19.4);
-      const radius = lerp(2.85, 0.45, e);
-      rollGroup.position.copy(seam)
-        .addScaledVector(rollDir, radius * 0.32)
-        .add(new THREE.Vector3(0, radius * 0.96, 0));
+      const lay = sofraLayout(viewW / Math.max(1, viewH));
+      const diag = Math.hypot(lay.halfW, lay.halfD) + 1.6;
+      const seamD = lerp(-diag, diag + 2.2, e);
+      const radius = lerp(3.7, 1.25, e);
+      rollGroup.position.copy(rollDir).multiplyScalar(seamD + radius * 0.55);
+      rollGroup.position.y = radius * 0.92;
       rollSpin.scale.set(radius, radius, 1);
-      rollSpin.rotation.z = (e * 19.4) / Math.max(0.8, radius) * 0.62;
+      rollSpin.rotation.z = -(e * (diag * 2 + 2.2)) / Math.max(1.1, radius) * 0.85;
       clipPlane.normal.copy(rollDir).negate();
-      clipPlane.constant = rollDir.dot(seam) - 0.3;
+      clipPlane.constant = seamD - 0.25;
       if (t >= 1) {
         rollGroup.visible = false;
         clipPlane.constant = 1000;
@@ -1323,7 +1404,7 @@ function buildScene(
       }
     }
     if (introDone && !introNotified) {
-      const lastFly = UNROLL + 6 * 0.04 + 0.55;
+      const lastFly = UNROLL * 1.12 + 11 * 0.045 + 0.8;
       if (reduced || time >= lastFly || mode !== "full") {
         introNotified = true;
         hooks.onIntroDone();
@@ -1346,12 +1427,13 @@ function buildScene(
     camera.lookAt(camTarget);
     glow.position.set(camTarget.x, 6.5, camTarget.z + 1);
 
-    const spread = mode === "full" ? clamp(want.aspect / 1.35, 1, 1.42) : 1;
+    layoutCarpetFrame(mode, want.aspect);
+    const layNow = sofraLayout(want.aspect);
     [...trays.values()].forEach((dish, i) => {
-      const slot = TRAY_LAYOUT[i];
+      const slot = layNow.slots[i];
       if (!slot) return;
-      dish.basePos.set(slot.x * spread, 0, slot.z);
-      dish.R = slot.R * clamp(spread, 1, 1.12);
+      dish.basePos.set(slot.x, 0, slot.z);
+      dish.R = slot.R;
       const cur = dish.group.scale.x;
       dish.group.scale.setScalar(reduced ? dish.R : cur + (dish.R - cur) * (1 - Math.exp(-dt * 5)));
     });
@@ -1374,16 +1456,18 @@ function buildScene(
       // centred at ~28% from the left so the whole rim clears the
       // left edge and the smaller price/components panel beside it
       // (right ~44%) never covers the food.
-      const endScale = clamp((halfW * 0.51) / radiusFactor, 0.8, 2.3);
+      // the tray is the hero, centred on top like the reference frame,
+      // complete rim inside the screen, name/price below it
+      const endScale = clamp((halfW * 0.66) / radiusFactor, 0.9, 3.1);
       const endR = endScale * radiusFactor;
-      const anchorY = clamp(endR * 0.62 + 0.3, 1.25, 2.1);
-      const anchor = new THREE.Vector3(want.target.x - halfW * 0.44, anchorY, want.target.z + 0.85);
+      const anchorY = clamp(endR * 0.5 + 0.3, 1.1, 2.0);
+      const anchor = new THREE.Vector3(want.target.x, anchorY, want.target.z - 1.7);
       const pos = d.startPos.clone().lerp(anchor, e);
       pos.y += Math.sin(e * Math.PI) * 1.15;
       if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.05;
       d.dish.group.position.copy(pos);
       d.dish.group.scale.setScalar(lerp(d.startR, endScale, e));
-      d.dish.group.rotation.x = e * 0.8 + (d.t >= 1 && !reduced ? Math.sin(time * 0.9) * 0.03 : 0);
+      d.dish.group.rotation.x = e * 0.38 + (d.t >= 1 && !reduced ? Math.sin(time * 0.9) * 0.03 : 0);
       d.dish.spin.rotation.y = e * Math.PI * 2 + (d.t >= 1 && !reduced ? Math.sin(time * 0.7) * 0.16 : 0);
       d.dish.dim = 1;
       if (d.dish.foodMat.map) d.dish.foodMat.color.setScalar(1);
@@ -1404,9 +1488,9 @@ function buildScene(
           pos.y + 0.75 + cycle * 2.5,
           pos.z + Math.sin(a) * 0.5,
         );
-        const s = 0.85 + cycle * 1.9;
+        const s = 0.55 + cycle * 1.25;
         sp.scale.set(s, s * 1.25, 1);
-        (sp.material as THREE.SpriteMaterial).opacity = 0.3 * Math.sin(cycle * Math.PI) * clamp((d.t - 0.55) / 0.45, 0, 1);
+        (sp.material as THREE.SpriteMaterial).opacity = 0.18 * Math.sin(cycle * Math.PI) * clamp((d.t - 0.55) / 0.45, 0, 1);
       });
     } else {
       for (const sp of steam) sp.visible = false;

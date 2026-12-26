@@ -50,14 +50,42 @@ function isDeletedCategory(cat: Category): boolean {
     || name.includes("التسويات") || name.includes("الركن اليمني") || name === "اليمني";
 }
 
-// The main scene is one wide (landscape) red carpet laid across the screen,
-// and the only dishes on it are the seven big named trays — no small dishes
-// from the other categories. The rest of the menu is reached from the
-// category strip below and the big search field above.
-function sceneTrays(data: Menu): Item[] {
-  const cat = data.categories.find((c) => c.slug === "trays");
-  if (!cat) return [];
-  return data.items.filter((i) => i.categoryId === cat.id).slice(0, 7);
+// The main scene is the full sofra from the reference video: the red
+// carpet fills the screen, one huge tray in the centre, the other big
+// trays/feasts around it, and rows of small kitchen bowls along the
+// edges. Everything else is reached from the category strip and search.
+function sceneSofra(data: Menu): { item: Item; size: "center" | "main" | "small" }[] {
+  const byName = (name: string) => data.items.find((i) => i.name === name);
+  const inCat = (slug: string, idx: number) => {
+    const cat = data.categories.find((c) => c.slug === slug);
+    return cat ? data.items.filter((i) => i.categoryId === cat.id)[idx] : undefined;
+  };
+  const center = byName("الصينية الملكية") ?? inCat("trays", 0);
+  const mains = [
+    byName("صينية التوفير"), byName("صينية ليلة العمر"), byName("عرض التورتة"),
+    byName("صينية الحبايب"), byName("صينية العريس"), byName("صينية الوحوش"),
+    inCat("family", 1), data.items.find((i) => i.name.startsWith("ديك رومي")),
+  ];
+  const smallNames = [
+    "شوربة عنتر", "ملوخية سادة", "سمبوسك 4 قطع", "طبق ورق عنب",
+    "طبق محشي مشكل", "مكرونة بشاميل", "فتة سادة", "شوربة لسان عصفور",
+    "خضار مشكل", "أرز بسمتي", "أرز مصري", "طلب ممبار",
+  ];
+  const small = smallNames.map(byName);
+  const out: { item: Item; size: "center" | "main" | "small" }[] = [];
+  const used = new Set<number>();
+  const push = (item: Item | undefined, size: "center" | "main" | "small") => {
+    if (item && !used.has(item.id)) { used.add(item.id); out.push({ item, size }); }
+  };
+  push(center, "center");
+  mains.forEach((i) => push(i, "main"));
+  small.forEach((i) => push(i, "small"));
+  // top up from the trays/kitchen if the owner renamed things in admin
+  for (const i of data.items) {
+    if (out.length >= 21) break;
+    push(i, out.length < 9 ? "main" : "small");
+  }
+  return out.slice(0, 21);
 }
 
 type TrayExtra = { itemId: number; sizeIndex: number; qty: number; chest: boolean; variant: string };
@@ -138,6 +166,14 @@ export function App() {
       items: menu.data.items.filter((i) => visibleIds.has(i.categoryId)),
     };
   }, [menu.data]);
+
+  useEffect(() => {
+    if (!data) return;
+    for (const { item } of sceneSofra(data)) {
+      prefetchImg(itemDish(item, data.categories, data.items));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.items.length]);
 
   function goFull() {
     setActiveCatId(null); setSelectedId(null); setTopQuery("");
@@ -245,7 +281,7 @@ export function App() {
     img: itemDish(item, data.categories, data.items), available: item.available,
     vessel: vesselFor(item),
   });
-  const sceneTrayItems = sceneTrays(data).map(toSceneItem);
+  const sceneTrayItems = sceneSofra(data).map(({ item, size }) => ({ ...toSceneItem(item), size }));
   // A tray opened from the full sofra keeps the full carpet dimmed behind
   // it; any other dish keeps its category region dimmed behind it.
   const categorySceneItems = activeCat && !(selected && activeCat.slug === "trays")
@@ -261,10 +297,10 @@ export function App() {
       <SafeAreaTopScrim backgroundColor="transparent" />
 
       <section aria-label="سفرة حضرموت عنتر"
-        className="relative flex shrink-0 flex-col">
+        className="relative h-dvh shrink-0 overflow-hidden">
       {/* Logo on top, then one big wide search field: inside a
           category it filters that category, elsewhere it searches the menu. */}
-      <header className="relative z-40 shrink-0 px-3 pt-safe">
+      <header className="absolute inset-x-0 top-0 z-40 mx-auto w-full max-w-[1100px] px-3 pt-safe">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 shrink pt-2.5">
             <p className="font-ruqaa text-[15px] leading-6 font-bold whitespace-nowrap text-[var(--gold)] drop-shadow-[0_2px_8px_rgba(0,0,0,.9)] sm:text-[20px]">
@@ -273,10 +309,16 @@ export function App() {
             <p className="-mt-1 text-[9px] font-bold text-[#fff1cf]/90 drop-shadow">أصل المندي في مصر</p>
           </div>
           <div className="flex min-w-0 items-center gap-1 pt-3">
-            {zoomed && (
+            {zoomed ? (
               <button type="button" onClick={goFull}
-                className="min-h-0 rounded-full bg-[#fff6e6] px-2.5 py-1.5 text-[11px] font-black whitespace-nowrap text-[#7d0a16] shadow-lg">
+                className="min-h-0 rounded-md bg-[#fff6e6] px-3 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[#7d0a16] shadow-lg">
                 السفرة كاملة
+              </button>
+            ) : (
+              <button type="button"
+                onClick={() => builderRef.current?.scrollIntoView({ behavior: "smooth" })}
+                className="min-h-0 rounded-md bg-[var(--gold)] px-3 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold-ink)] shadow-lg">
+                شكّل صنيتك ↓
               </button>
             )}
             {data.isOwner && !zoomed && (
@@ -288,13 +330,13 @@ export function App() {
         <div className="relative mt-1">
           <label className="relative block">
             <span className="sr-only">{inCategorySearch && activeCat ? `ابحث في قسم ${activeCat.name}` : "ابحث عن صنف في المنيو"}</span>
-            <SearchIcon className="pointer-events-none absolute z-10 top-1/2 right-4 h-6 w-6 -translate-y-1/2 text-[var(--accent)]" />
+            <SearchIcon className="pointer-events-none absolute z-10 top-1/2 right-3.5 h-5 w-5 -translate-y-1/2 text-[var(--accent)]" />
             <input
               value={topQuery}
               onChange={(e) => setTopQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") setTopQuery(""); }}
               placeholder={inCategorySearch && activeCat ? `ابحث في ${activeCat.name}…` : "ابحث عن صنف… كفتة أو صينية"}
-              className={`h-[54px] w-full rounded-full border-2 border-[var(--gold)] bg-[#fff6e6]/95 pr-12 text-[16.5px] font-extrabold text-[#351114] shadow-2xl outline-none placeholder:text-[#8a5a4a] focus:bg-white ${topQuery ? "pl-16" : "pl-4"}`}
+              className={`h-11 w-full rounded-full border-2 border-[var(--gold)] bg-[#fff6e6]/95 pr-11 text-[15px] font-extrabold text-[#351114] shadow-2xl outline-none placeholder:text-[#8a5a4a] focus:bg-white ${topQuery ? "pl-16" : "pl-4"}`}
             />
           </label>
           {topQuery && (
@@ -304,7 +346,7 @@ export function App() {
             </button>
           )}
           {searchNeedle && !inCategorySearch && (
-            <div className="absolute inset-x-0 top-[56px] z-50 max-h-[52dvh] overflow-y-auto rounded-3xl border border-[var(--gold)]/50 bg-[#1c0708]/97 p-2 shadow-2xl backdrop-blur">
+            <div className="absolute inset-x-0 top-[48px] z-50 max-h-[52dvh] overflow-y-auto rounded-3xl border border-[var(--gold)]/50 bg-[#1c0708]/97 p-2 shadow-2xl backdrop-blur">
               {searchResults.length === 0 ? (
                 <p role="status" className="px-3 py-5 text-center text-[15px] font-extrabold text-[#fff1cf]">
                   مفيش صنف بالاسم ده
@@ -335,15 +377,12 @@ export function App() {
         </div>
       </header>
 
-      {/* The sofra is one real 3D scene: the roll unrolls the wide carpet,
-          the seven trays sit on it, category selection flies the camera
-          along the carpet to that category's dishes, and a tapped dish
+      {/* The sofra is one real 3D scene filling the whole screen like
+          the reference: the huge diagonal roll unrolls the carpet, the
+          dishes fly in and land around the central tray, category
+          selection flies the camera along the carpet, and a tapped dish
           spins up steaming on one side of the screen. */}
-      {/* Full sofra: one wide horizontal carpet strip (wider than tall),
-          the seven trays filling it, search above it and the category
-          strip directly below it — no tall empty carpet, no huge title.
-          Category/detail zoom takes the full screen height. */}
-      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(126vw,580px)] min-h-[430px]" : "h-[min(88vw,480px)] min-h-[300px]"}`}>
+      <main className="absolute inset-0 overflow-hidden">
         <Scene3D
           trays={sceneTrayItems}
           categoryItems={categorySceneItems}
@@ -363,7 +402,7 @@ export function App() {
         <div aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_105%_90%_at_50%_45%,transparent_78%,rgba(5,0,2,.16)_100%)]" />
         {activeCat && !selected && (
-          <div className="pointer-events-none absolute inset-x-0 top-1 z-[2] px-4 text-center">
+          <div className="pointer-events-none absolute inset-x-0 top-[104px] z-[2] px-4 text-center">
             <h2 className="font-ruqaa text-[25px] leading-8 font-bold text-[#ffd51e] drop-shadow-[0_2px_8px_rgba(0,0,0,.95)]">
               {activeCat.name}
             </h2>
@@ -411,6 +450,9 @@ export function App() {
           backLabel={data.categories.find((c) => c.id === selected.categoryId)?.slug === "trays" ? "صواني عنتر" : "أطباق القسم"}
           onClose={goFull}
           onBackToCategory={() => setSelectedId(null)}
+          siblings={data.items.filter((i) => i.categoryId === selected.categoryId)}
+          categoryName={data.categories.find((c) => c.id === selected.categoryId)?.name ?? ""}
+          onSelectSibling={(item) => goItem(item)}
           onAddToTray={(extra) => { addToTray(extra, true); setSelectedId(null); }}
         />
       )}
@@ -424,8 +466,8 @@ export function App() {
 
       {/* Categories: one small text row directly under the carpet strip */}
       <nav aria-label="أقسام المنيو"
-        className="relative z-30 shrink-0 border-t border-[var(--gold)]/25 bg-[#1c0708]/70">
-        <div data-cat-strip className="no-scrollbar flex items-center gap-0.5 overflow-x-auto px-1.5 py-1">
+        className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#120202]/92 via-[#120202]/72 to-transparent pb-safe">
+        <div data-cat-strip className="no-scrollbar flex items-center gap-0.5 overflow-x-auto px-1.5 pt-3 pb-1.5">
           <div className="flex items-center gap-0.5 pb-1">
             {data.categories.map((cat) => (
               <CatButton key={cat.id} label={SHORT_LABEL[cat.slug] ?? cat.name}
@@ -436,15 +478,6 @@ export function App() {
         </div>
       </nav>
 
-      {!zoomed && phase === "done" && (
-        <div className="flex shrink-0 justify-start px-3 py-2">
-          <button type="button"
-            onClick={() => builderRef.current?.scrollIntoView({ behavior: "smooth" })}
-            className="rounded-full bg-[#1c0708]/60 px-3.5 py-1.5 text-[11.5px] font-black whitespace-nowrap text-[var(--gold)] shadow-lg backdrop-blur">
-            انزل وشكّل صنيتك ↓
-          </button>
-        </div>
-      )}
       </section>
 
       {/* The builder mounts only after the intro trays land, so its
@@ -491,16 +524,17 @@ function CatButton({ label, active, onClick, onPrefetch }: { label: string; acti
   }, [active]);
   return (
     <button ref={ref} type="button" onClick={onClick} onPointerDown={onPrefetch} onPointerEnter={onPrefetch} aria-pressed={active}
-      className={`min-h-[24px] shrink-0 rounded px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors ${
-        active ? "bg-[#fff6e6] text-[#7d0a16]" : "text-[#fff6e6]/90 [text-shadow:0_1px_4px_rgba(0,0,0,.9)]"}`}>
+      className={`min-h-[36px] shrink-0 rounded-lg px-3.5 py-2 text-[12.5px] font-black whitespace-nowrap shadow transition-colors ${
+        active ? "bg-[var(--gold)] text-[var(--gold-ink)]" : "bg-[#1c0708]/72 text-[#fff6e6] backdrop-blur"}`}>
       {label}
     </button>
   );
 }
 
-function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, onClose, onBackToCategory, onAddToTray }: {
+function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, siblings, categoryName, onSelectSibling, onClose, onBackToCategory, onAddToTray }: {
   item: Item; categories: Menu["categories"]; imgSrc: string; showImg: boolean; onVariantImg: (src: string) => void;
   chestApplies: boolean; backLabel: string;
+  siblings: Item[]; categoryName: string; onSelectSibling: (item: Item) => void;
   onClose: () => void; onBackToCategory: () => void;
   onAddToTray: (extra: TrayCustom) => void;
 }) {
@@ -518,36 +552,39 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto">
       <section role="dialog" aria-label={item.name}
-        className="mx-auto flex min-h-full w-full max-w-5xl flex-row items-start justify-center gap-1.5 px-2 pt-4 pb-3 sm:gap-8 sm:px-4 sm:pt-8">
+        className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-stretch px-4 pt-[104px] pb-20">
         {/* The tray spins a full turn in the 3D scene as it grows into its
             side of the screen, steaming, while the details open opposite
             it and the rest of the carpet stays dimmed behind. The flat
             picture only appears when WebGL is unavailable. */}
-        <div aria-hidden={!showImg} className="order-2 w-[56%] max-w-[640px] shrink-0 sm:w-auto">
+        <div aria-hidden={!showImg} className="pointer-events-none mx-auto h-[40dvh] w-full max-w-[520px] shrink-0">
           {showImg && (
-            <span className="relative mt-9 block sm:mt-16">
+            <span className="relative block">
               <span aria-hidden="true" className="steam-wisp" style={{ left: "34%", animationDelay: "0s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "46%", animationDelay: ".65s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "57%", animationDelay: "1.3s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "68%", animationDelay: "1.95s" }} />
               <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
-                className="detail-dish-in dish-cutout h-[min(74vw,44dvh)] w-full object-contain sm:h-[min(46vw,52dvh)] sm:w-[min(46vw,56dvh)]" />
+                className="detail-dish-in dish-cutout h-[38dvh] w-full object-contain" />
             </span>
           )}
         </div>
 
         {/* Soft dark backdrop: the name/description often cross the
             carpet's heritage band, which ate the text visually. */}
-        <div className="detail-in order-1 w-[44%] max-w-sm rounded-3xl bg-[#1c0708]/42 px-2.5 py-2.5 text-right shadow-2xl backdrop-blur-[3px] sm:w-auto sm:px-5 sm:py-4">
-          <h2 className="font-ruqaa pt-0.5 text-[20px] leading-[1.4] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[44px] sm:leading-[1.35]">
+        <div className="detail-in text-right">
+          {categoryName && (
+            <p className="mb-1 inline-block rounded-full bg-[#1c0708]/72 px-3.5 py-1 text-[12.5px] font-extrabold text-[#fff1cf] backdrop-blur">{categoryName}</p>
+          )}
+          <h2 className="font-ruqaa pt-0.5 text-[40px] leading-[1.35] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px]">
             {item.name}
           </h2>
           {item.description && (
-            <p className="mt-1 text-[12px] leading-[1.6] font-bold text-[#fff6e6]/95 [text-shadow:0_1px_6px_rgba(0,0,0,.95)] sm:text-sm sm:leading-6">
+            <p className="mt-1 text-[14.5px] leading-[1.7] font-bold text-[#fff6e6]/95 [text-shadow:0_1px_6px_rgba(0,0,0,.95)]">
               {item.description}
             </p>
           )}
-          <p className="mt-1.5 text-[34px] leading-none font-black tracking-tight whitespace-nowrap text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[56px]">
+          <p className="mt-1 text-[58px] leading-none font-black tracking-tight whitespace-nowrap text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[72px]">
             {num(unit)}<span className="mr-2 text-base font-extrabold text-[#ffd51e] sm:text-xl">ج.م</span>
           </p>
 
@@ -622,6 +659,24 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
               السفرة كاملة
             </button>
           </div>
+          {siblings.length > 1 && (
+            <div className="mt-5">
+              <h3 className="text-[15px] font-extrabold text-[#fff1cf] [text-shadow:0_1px_6px_rgba(0,0,0,.95)]">أحجام وأصناف من نفس القسم</h3>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {siblings.map((sib) => (
+                  <button key={sib.id} type="button" disabled={!sib.available}
+                    onClick={() => onSelectSibling(sib)} aria-pressed={sib.id === item.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right shadow disabled:opacity-45 ${
+                      sib.id === item.id ? "bg-[#fff6e6] text-[#351114]" : "bg-[#1c0708]/72 text-[#fff6e6] backdrop-blur"}`}>
+                    <span className="min-w-0 text-[13px] leading-5 font-extrabold text-balance">{sib.name}</span>
+                    <span className={`shrink-0 text-[14px] font-black ${sib.id === item.id ? "text-[#b51222]" : "text-[#ffd51e]"}`}>
+                      {sib.available ? num(minPrice(sib)) : "غير متوفر"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </div>
