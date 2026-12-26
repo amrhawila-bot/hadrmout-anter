@@ -5,7 +5,7 @@ import { api, type ApiResponse } from "./api";
 
 import { Admin } from "./Admin";
 import { Scene3D, type SceneItem, type VesselKind } from "./Scene3D";
-import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind, TRAY_PRELOAD_IMGS } from "./dishes";
+import { itemDish, chickenVariants, trayBaseImg, itemPieceImgs, trayPieceImg, trayComponentCount, trayPieceKind, TRAY_PRELOAD_IMGS, ALL_PRELOAD_IMGS } from "./dishes";
 
 setFailureNoticeText((_error, message) => `حصلت مشكلة: ${message}`);
 
@@ -79,6 +79,32 @@ export function App() {
       img.decoding = "async";
       img.src = src;
     }
+    // Then every other dish/piece picture, in small low-priority batches
+    // after the intro, so categories and dish details open instantly
+    // from cache instead of showing missing pictures while they load.
+    // Skipped on data-saver / 2G connections.
+    const conn = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (conn?.saveData || /2g/.test(conn?.effectiveType ?? "")) return;
+    let cancelled = false;
+    const queue = ALL_PRELOAD_IMGS.filter((src) => !TRAY_PRELOAD_IMGS.includes(src));
+    const timer = window.setTimeout(() => {
+      let next = 0;
+      const pump = () => {
+        if (cancelled || next >= queue.length) return;
+        const src = queue[next++];
+        if (!src) return;
+        const img = new Image();
+        img.fetchPriority = "low";
+        img.decoding = "async";
+        img.onload = img.onerror = () => pump();
+        img.src = src;
+        void img.decode().catch(() => undefined);
+      };
+      for (let i = 0; i < 4; i++) pump();
+    }, 1200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
@@ -171,13 +197,15 @@ export function App() {
     // above its rim; ALL poultry (chicken, mixes, pigeon, duck, turkey)
     // and every tagine dish in a clay tagine (طاجن فخار); the fakhara in
     // its deep clay pot; sheep/goat feasts on an iron tray.
-    if (slug === "trays" || slug === "family") return "tray";
+    // Named/family trays too: their picture already shows the whole
+    // tray with its thin rim — one tray only, never a tray inside a tray.
+    if (slug === "trays" || slug === "family") return "plate";
     if (n.includes("فخارة")) return "pot";
+    // Goat/sheep feasts and kilo grills: their picture already shows the
+    // whole oval tray — no golden disc around it eating the food.
+    if (/خروف|تيس|حضرمي/.test(n) || /^كيلو/.test(n.trim())) return "plate";
     if (slug === "tagines" || /طاجن|ورق عنب بال|ورق كرنب|ديناميت|معمر/.test(n)) return "clay";
     if (slug === "chicken" || slug === "mixes" || /فرخة|حمام|بطة|ديك رومي/.test(n)) return "clay";
-    if (/خروف|تيس/.test(n)) return "tray";
-    if (slug === "meats" && /حضرمي|تيس/.test(n)) return "tray";
-    if (/^كيلو/.test(n.trim())) return "tray";
     if (/سندوتش|حواوشي|تميس|ملوح/.test(n)) return "parchment";
     if (slug === "pan") return n.includes("ورقة") ? "parchment" : "pan";
     if (/شوربة|ملوخية|خضار مشكل|مكسرات|فتة|بشاميل/.test(n)) return "bowl";
@@ -259,9 +287,7 @@ export function App() {
                     <li key={item.id} className="flex items-center gap-2 border-b border-[#fff6e6]/10 py-1.5 last:border-0">
                       <button type="button" disabled={!item.available} onClick={() => goItem(item)}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1 text-right disabled:opacity-50">
-                        {isTrayItem(item, data.categories)
-                          ? <GoldenTrayFrame src={itemDish(item, data.categories, data.items)} alt="" className="w-14 shrink-0" />
-                          : <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />}
+                        <img src={itemDish(item, data.categories, data.items)} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 object-contain" />
                         <span className="min-w-0">
                           <span className="block text-[15px] leading-5 font-extrabold text-balance text-[#fffaf0]">{item.name}</span>
                           <span className="block text-[12px] leading-4 font-bold text-[#fff1cf]/75">
@@ -289,7 +315,7 @@ export function App() {
           the seven trays filling it, search above it and the category
           strip directly below it — no tall empty carpet, no huge title.
           Category/detail zoom takes the full screen height. */}
-      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(118vw,560px)] min-h-[380px]" : "h-[min(80vw,460px)] min-h-[280px]"}`}>
+      <main className={`relative mx-auto w-full max-w-[1100px] shrink-0 overflow-hidden ${zoomed ? "h-[min(126vw,580px)] min-h-[430px]" : "h-[min(80vw,460px)] min-h-[280px]"}`}>
         <Scene3D
           trays={sceneTrayItems}
           categoryItems={categorySceneItems}
@@ -442,11 +468,10 @@ function CatButton({ label, active, onClick }: { label: string; active: boolean;
   );
 }
 
-// Golden tray frame (داير دهبي رفيع أنيق): the food picture is clipped
-// to a clean ellipse filling the tray almost to the edge, inside a
-// THIN deep-gold rim engraved with a fine diamond row and «حضرموت
-// عنتر». The rim is complete and unbroken — no eaten straight chords
-// from the source cutouts ever show — and the food is the hero.
+// Golden tray frame for «شكّل صنيتك» below ONLY, exactly as the owner
+// had it before the rim-thinning edit (14px engraved band, food at
+// 94%): the builder tray was restored at his request, while the sofra
+// / detail / category trays above show their own picture tray alone.
 function GoldenTrayFrame({ src, alt, className = "", imgClassName = "" }: {
   src: string; alt: string; className?: string; imgClassName?: string;
 }) {
@@ -497,7 +522,7 @@ function GoldenTrayFrame({ src, alt, className = "", imgClassName = "" }: {
 
 function isTrayItem(item: Item, categories: Menu["categories"]): boolean {
   const slug = categories.find((c) => c.id === item.categoryId)?.slug ?? "";
-  return slug === "trays" || slug === "family" || /خروف|تيس/.test(item.name);
+  return slug === "trays" || slug === "family";
 }
 
 function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestApplies, backLabel, onClose, onBackToCategory, onAddToTray }: {
@@ -520,7 +545,7 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto">
       <section role="dialog" aria-label={item.name}
-        className="mx-auto flex min-h-full w-full max-w-5xl flex-row items-center justify-center gap-2 px-3 py-2 sm:gap-10 sm:px-4">
+        className="mx-auto flex min-h-full w-full max-w-5xl flex-row items-start justify-center gap-2 px-3 pt-5 pb-3 sm:gap-10 sm:px-4 sm:pt-8">
         {/* The tray spins a full turn in the 3D scene as it grows into its
             side of the screen, steaming, while the details open opposite
             it and the rest of the carpet stays dimmed behind. The flat
@@ -532,19 +557,14 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
               <span aria-hidden="true" className="steam-wisp" style={{ left: "46%", animationDelay: ".65s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "57%", animationDelay: "1.3s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "68%", animationDelay: "1.95s" }} />
-              {isTrayItem(item, categories) ? (
-                <GoldenTrayFrame key={shownImg} src={shownImg} alt={item.name}
-                  className="detail-dish-in w-full sm:w-[min(42vw,52dvh)]" />
-              ) : (
-                <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
-                  className="detail-dish-in dish-cutout h-[min(64vw,38dvh)] w-full object-contain sm:h-[min(42vw,48dvh)] sm:w-[min(42vw,52dvh)]" />
-              )}
+              <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
+                className="detail-dish-in dish-cutout h-[min(64vw,38dvh)] w-full object-contain sm:h-[min(42vw,48dvh)] sm:w-[min(42vw,52dvh)]" />
             </span>
           )}
         </div>
 
         <div className="detail-in order-1 w-[54%] max-w-md text-right sm:w-auto">
-          <h2 className="font-ruqaa text-[31px] leading-[1.18] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[58px]">
+          <h2 className="font-ruqaa pt-1 text-[27px] leading-[1.45] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px] sm:leading-[1.35]">
             {item.name}
           </h2>
           {item.description && (
@@ -552,7 +572,7 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
               {item.description}
             </p>
           )}
-          <p className="mt-1 text-[46px] leading-none font-black tracking-tight text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[72px]">
+          <p className="mt-1 text-[40px] leading-none font-black tracking-tight text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[64px]">
             {num(unit)}<span className="mr-2 text-base font-extrabold text-[#ffd51e] sm:text-xl">ج.م</span>
           </p>
 
@@ -606,7 +626,7 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
                   detail: [variants ? variant : "", size?.label, chest && chestApplies ? "صدر (+5)" : ""].filter(Boolean).join(" · "),
                   unitPrice: unit,
                 })}
-                className="w-full flex-1 rounded bg-[var(--gold)] px-2 py-3 text-[16px] font-black whitespace-nowrap text-[var(--gold-ink)] shadow-xl disabled:opacity-40 sm:text-lg">
+                className="w-full flex-1 rounded bg-[var(--gold)] px-2 py-2.5 text-[15px] leading-6 font-black text-balance text-[var(--gold-ink)] shadow-xl disabled:opacity-40 sm:text-lg">
                 {item.available ? `ضيفه لصنيتي · ${fmt(unit * qty)}` : "غير متوفر حاليًا"}
               </button>
             ) : (

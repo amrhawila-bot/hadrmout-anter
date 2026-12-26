@@ -332,7 +332,7 @@ export function Scene3D(props: Props) {
           className="absolute top-0 left-0 z-10 flex flex-col items-center justify-end will-change-transform"
           style={{ opacity: 0, pointerEvents: "none" }}
         >
-          <span className="block w-full rounded-lg border border-[#ffd51e]/25 bg-[#1c0708]/72 px-1.5 py-1 shadow-[0_4px_14px_rgba(0,0,0,.55)] backdrop-blur-[2px]">
+          <span className="block w-full rounded-lg border border-[#ffd51e]/25 bg-[#1c0708]/72 px-1.5 py-[3px] shadow-[0_4px_14px_rgba(0,0,0,.55)] backdrop-blur-[2px]">
             <span
               className={`block w-full text-center font-extrabold text-balance break-words text-[#ffd51e] ${
                 kind === "tray" ? "text-[10.5px] leading-[12.5px] sm:text-[15px] sm:leading-[18px]"
@@ -533,11 +533,11 @@ function buildScene(
   // the edge and is the hero; the golden band is a narrow complete
   // circle around it — never a wide pale frame eating the food.
   const profile = [
-    [0.0, 0.015], [0.6, 0.015], [0.88, 0.03], [1.08, 0.07], [1.2, 0.115],
-    [1.24, 0.15], [1.2, 0.165], [1.06, 0.12], [0.9, 0.08], [0.6, 0.06], [0.0, 0.06],
+    [0.0, 0.015], [0.92, 0.015], [1.1, 0.04], [1.2, 0.1],
+    [1.24, 0.15], [1.205, 0.165], [1.14, 0.12], [0.96, 0.07], [0.0, 0.06],
   ].map(([x, y]) => new THREE.Vector2(x ?? 0, y ?? 0));
   const trayGeo = new THREE.LatheGeometry(profile, 72);
-  const rimGeo = new THREE.TorusGeometry(1.22, 0.026, 14, 80).rotateX(Math.PI / 2);
+  const rimGeo = new THREE.TorusGeometry(1.225, 0.02, 14, 80).rotateX(Math.PI / 2);
   const footGeo = new THREE.TorusGeometry(0.62, 0.024, 10, 56).rotateX(Math.PI / 2);
   // brushed gold: fine concentric streaks so the golden wall catches
   // light in bands instead of reading as a flat yellow disc
@@ -633,33 +633,33 @@ function buildScene(
     gold.addColorStop(1, "#7d5510");
     g.beginPath();
     g.arc(512, 512, 510, 0, Math.PI * 2);
-    g.arc(512, 512, 458, 0, Math.PI * 2, true);
+    g.arc(512, 512, 480, 0, Math.PI * 2, true);
     g.fillStyle = gold;
     g.fill();
     const ring = (r: number, style: string, width: number) => {
       g.beginPath(); g.arc(512, 512, r, 0, Math.PI * 2);
       g.strokeStyle = style; g.lineWidth = width; g.stroke();
     };
-    ring(506, "rgba(90,55,5,.9)", 5);
-    ring(497, "rgba(255,240,190,.65)", 2.5);
-    ring(466, "rgba(90,55,5,.8)", 4);
+    ring(507, "rgba(90,55,5,.9)", 4);
+    ring(495, "rgba(255,240,190,.65)", 2);
+    ring(484, "rgba(90,55,5,.8)", 3.5);
     // fine engraved diamond row along the slim band
     for (let k = 0; k < 72; k++) {
       const a = (k / 72) * Math.PI * 2;
-      const x = 512 + Math.cos(a) * 481, y = 512 + Math.sin(a) * 481;
+      const x = 512 + Math.cos(a) * 495, y = 512 + Math.sin(a) * 495;
       g.save(); g.translate(x, y); g.rotate(a + Math.PI / 4);
       g.fillStyle = "rgba(90,55,5,.8)";
-      g.fillRect(-4, -4, 8, 8);
+      g.fillRect(-3, -3, 6, 6);
       g.fillStyle = "#e3b959";
-      g.fillRect(-2, -2, 4, 4);
+      g.fillRect(-1.5, -1.5, 3, 3);
       g.restore();
     }
-    g.font = '700 33px "Aref Ruqaa", "Cairo", serif';
+    g.font = '700 25px "Aref Ruqaa", "Cairo", serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 2 + (k * Math.PI) / 2;
-      const x = 512 + Math.cos(a) * 484, y = 512 + Math.sin(a) * 484;
+      const x = 512 + Math.cos(a) * 495, y = 512 + Math.sin(a) * 495;
       g.save();
       g.translate(x, y);
       g.rotate(a - Math.PI / 2);
@@ -670,7 +670,7 @@ function buildScene(
       g.restore();
     }
   });
-  const nameGeo = new THREE.RingGeometry(1.08, 1.22, 80).rotateX(-Math.PI / 2);
+  const nameGeo = new THREE.RingGeometry(1.16, 1.235, 80).rotateX(-Math.PI / 2);
   // a readable nameplate on the tray's front rim (the ring engraving alone
   // is too small to read at sofra size): bronze pill, gold shop name
   const plateTex = canvasTexture(640, 150, (g) => {
@@ -712,7 +712,7 @@ function buildScene(
       const food = dish.spin.children.find((c) => c.name === "food");
       // tray food spans almost the whole tray (visible r ~1.12 of the
       // 1.22 rim); other dishes keep their picture size
-      const baseW = dish.vessel === "tray" ? 2.44 : 1.86;
+      const baseW = dish.vessel === "tray" ? 2.58 : 1.86;
       if (food) food.scale.set(baseW * dish.foodScale, 1,
         clamp(baseW / aspect, 1.12, dish.vessel === "tray" ? 3.0 : 2.3) * dish.foodScale);
     };
@@ -738,11 +738,11 @@ function buildScene(
           g.save();
           g.translate(c.width / 2, c.height * 0.47);
           g.scale(1, c.height / c.width);
-          const grad = g.createRadialGradient(0, 0, c.width * 0.44, 0, 0, c.width * 0.472);
+          const grad = g.createRadialGradient(0, 0, c.width * 0.425, 0, 0, c.width * 0.452);
           grad.addColorStop(0, "rgba(0,0,0,1)");
           grad.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = grad;
-          g.beginPath(); g.arc(0, 0, c.width * 0.472, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(0, 0, c.width * 0.452, 0, Math.PI * 2); g.fill();
           g.restore();
           source = c;
         }
@@ -765,13 +765,13 @@ function buildScene(
     img.src = url;
   }
 
-  function makeDish(item: SceneItem, kind: "tray" | "cat", img: string): DishObj {
+  function makeDish(item: SceneItem, kind: "tray" | "cat", img: string, priority?: "high" | "low"): DishObj {
     const group = new THREE.Group();
     const spin = new THREE.Group();
     group.add(spin);
     // The metal tray (rolled rim + engraved shop name) belongs to the
     // seven named trays only; every other dish gets its own vessel.
-    const vessel: VesselKind = kind === "tray" ? "tray" : (item.vessel ?? "plate");
+    const vessel: VesselKind = item.vessel ?? "plate";
     const spec = VESSELS[vessel];
     const baseMat = new THREE.MeshStandardMaterial({
       color: spec.color, roughness: spec.roughness, metalness: spec.metalness,
@@ -839,14 +839,14 @@ function buildScene(
     // body, rim and shadows stay fully lit 3D around it. Dimming still
     // works through the material colour multiplier.
     const foodMat = new THREE.MeshBasicMaterial({
-      color: 0x9a6535, transparent: true, alphaTest: 0.45,
+      color: 0xffffff, transparent: true, opacity: 0, alphaTest: 0.45,
       side: THREE.DoubleSide, toneMapped: false, fog: false,
     });
     const food = new THREE.Mesh(vessel === "tray" ? trayFoodGeo : flatGeo, foodMat);
     food.name = "food";
     food.position.y = vessel === "tray" ? spec.foodY : 0.03;
     const picScale = vessel === "tray" ? spec.foodScale : 1;
-    const picW = vessel === "tray" ? 2.44 : 1.86;
+    const picW = vessel === "tray" ? 2.58 : 1.86;
     food.scale.set(picW * picScale, 1, picW * picScale);
     food.castShadow = true;
     food.receiveShadow = true;
@@ -867,7 +867,7 @@ function buildScene(
       basePos: new THREE.Vector3(), R: 1, flyAt: 0, flyDur: 0.9, landed: false,
       dim: 1, dimTarget: 1, labelEl: null,
     };
-    loadFoodTexture(img, dish, kind === "tray" || vessel === "tray" ? "high" : "low");
+    loadFoodTexture(img, dish, priority ?? (kind === "tray" || vessel === "tray" ? "high" : "low"));
     return dish;
   }
   function disposeDish(dish: DishObj) {
@@ -946,20 +946,20 @@ function buildScene(
   // rows spread deeper apart so, at the tilted camera angle, the back
   // row's names clear both their own tray and the front row's rims
   const TRAY_LAYOUT = [
-    { x: -5.05, z: -3.35, R: 1.3 }, { x: -1.68, z: -3.35, R: 1.3 },
-    { x: 1.68, z: -3.35, R: 1.3 }, { x: 5.05, z: -3.35, R: 1.3 },
-    { x: -3.45, z: 2.0, R: 1.44 }, { x: 0, z: 2.0, R: 1.44 }, { x: 3.45, z: 2.0, R: 1.44 },
+    { x: -5.05, z: -3.2, R: 1.42 }, { x: -1.68, z: -3.2, R: 1.42 },
+    { x: 1.68, z: -3.2, R: 1.42 }, { x: 5.05, z: -3.2, R: 1.42 },
+    { x: -3.45, z: 2.1, R: 1.58 }, { x: 0, z: 2.1, R: 1.58 }, { x: 3.45, z: 2.1, R: 1.58 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
     const count = items.length;
-    gridCols = count <= 2 ? 2 : count <= 12 ? 3 : 4;
+    gridCols = count <= 2 ? 2 : 3;
     gridPitchX = 3.2;
     // Deep row pitch + smaller dishes: the gap under every dish must hold
     // its full wrapped name (long mixes wrap to three lines) and its price
     // plate clear of the dish below — no overlap, no clipped prices.
-    const R = gridCols === 2 ? 1.15 : gridCols === 3 ? 0.78 : 0.65;
-    const pitchZ = gridCols === 2 ? 4.4 : gridCols === 3 ? 4.12 : 2.98;
+    const R = gridCols === 2 ? 1.25 : 0.9;
+    const pitchZ = gridCols === 2 ? 4.4 : 4.05;
     const row0X = 11.8;
     const rows = Math.max(1, Math.ceil(count / gridCols));
     items.forEach((item, i) => {
@@ -972,7 +972,7 @@ function buildScene(
       const z = (col - (inRow - 1) / 2) * pitchZ - 0.2; // shifted back so front labels stay on the carpet
       let dish = catDishes.get(item.id);
       if (!dish) {
-        dish = makeDish(item, "cat", item.img);
+        dish = makeDish(item, "cat", item.img, i < 12 ? "high" : "low");
         dish.flyAt = reduced ? -1 : time + Math.min(i, 22) * 0.045;
         dish.flyDur = 0.8;
         dish.group.position.set(x, 6, z);
@@ -1031,7 +1031,7 @@ function buildScene(
     } else if (!detail || detail.dish.item.id !== sel.id) {
       if (detail) disposeDish(detail.dish);
       const source = trays.get(sel.id) ?? catDishes.get(sel.id);
-      const dish = makeDish(sel, "cat", p.detailImg ?? sel.img);
+      const dish = makeDish(sel, "cat", p.detailImg ?? sel.img, "high");
       dish.landed = true;
       dish.blob.visible = false; // it floats tilted; no cloth shadow under it
       const startPos = source ? source.group.position.clone() : new THREE.Vector3(0, 0.4, 2);
@@ -1046,8 +1046,8 @@ function buildScene(
     }
     // dim targets: the rest of the sofra dims behind category / detail
     const mode = sel ? "detail" : p.categoryItems ? "category" : "full";
-    for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.32 : 0.38;
-    for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.38 : 1;
+    for (const dish of trays.values()) dish.dimTarget = mode === "full" ? 1 : mode === "category" ? 0.16 : 0.1;
+    for (const dish of catDishes.values()) dish.dimTarget = mode === "detail" ? 0.1 : 1;
   }
 
   function skipIntro() {
@@ -1080,7 +1080,7 @@ function buildScene(
       elevDeg = 50;
     } else if (p.categoryItems) {
       target = new THREE.Vector3(panX, 0, 0.35);
-      dist = fit(11.6, portrait ? 5.4 : 5.2);
+      dist = fit(9.6, portrait ? 4.7 : 4.5);
       elevDeg = portrait ? 55 : 50;
     } else {
       target = new THREE.Vector3(0, 0, 0.1 + clamp((aspect - 1.35) * 0.25, 0, 0.5));
@@ -1147,16 +1147,16 @@ function buildScene(
     dish.dim += (dish.dimTarget - dish.dim) * (reduced ? 1 : 1 - Math.exp(-dt * 4));
     const avail = dish.item.available ? 1 : 0.55;
     const lit = dish.dim * avail;
-    if (dish.foodMat.map) dish.foodMat.color.setScalar(Math.max(0.1, lit));
-    dish.foodMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
-    dish.baseMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
+    if (dish.foodMat.map) dish.foodMat.color.setScalar(Math.max(0.06, lit));
+    dish.foodMat.opacity = dish.foodMat.map ? clamp(dish.dim * 1.25, 0.07, 1) : 0;
+    dish.baseMat.opacity = clamp(dish.dim * 1.25, 0.07, 1);
     const ghost = dish.dim < 0.6;
     dish.foodMat.depthWrite = !ghost;
     dish.baseMat.depthWrite = !ghost;
-    dish.aoMat.opacity = 0.3 * clamp(dish.dim * 1.6, 0.22, 1);
-    dish.nameMat.opacity = clamp(dish.dim * 1.5, 0.2, 1);
-    dish.plateMat.opacity = clamp(dish.dim * 1.5, 0.2, 1);
-    if (dish.trimMat) dish.trimMat.opacity = clamp(dish.dim * 1.6, 0.22, 1);
+    dish.aoMat.opacity = 0.3 * clamp(dish.dim * 1.25, 0.07, 1);
+    dish.nameMat.opacity = clamp(dish.dim * 1.25, 0.07, 1);
+    dish.plateMat.opacity = clamp(dish.dim * 1.25, 0.07, 1);
+    if (dish.trimMat) dish.trimMat.opacity = clamp(dish.dim * 1.25, 0.07, 1);
     // contact shadow stays glued to the cloth while the tray flies in:
     // counter the group's height, spread and fade as it rises
     const hgt = Math.max(0, dish.group.position.y);
@@ -1164,7 +1164,7 @@ function buildScene(
     dish.blob.position.y = (0.015 - hgt) / gs;
     const spread = 1 + Math.min(0.55, hgt * 0.09);
     dish.blob.scale.set(1.1 * spread, 1, 0.94 * spread);
-    dish.blobMat.opacity = clamp(dish.dim * 1.5, 0.2, 1) / (1 + hgt * 0.55);
+    dish.blobMat.opacity = clamp(dish.dim * 1.25, 0.07, 1) / (1 + hgt * 0.55);
     // HTML label projected from the dish
     const el = labelRefs.get(dish.key);
     if (!el) return;
@@ -1186,14 +1186,14 @@ function buildScene(
     const wide = viewW > 700;
     const widthPx = clamp(
       Math.abs(edge.x - center.x) * 2 * (dish.kind === "tray" ? 1.3 : 1.62),
-      64, dish.kind === "tray" ? (wide ? 190 : 98) : (wide ? 150 : 92));
+      64, dish.kind === "tray" ? (wide ? 190 : 98) : (wide ? 150 : 88));
     const dishH = Math.abs(front.y - back.y);
     const nameFont = dish.kind === "tray" ? (wide ? 15 : 10.5) : (wide ? 12.5 : 10.5);
     const lines = clamp(Math.ceil((dish.item.name.length * nameFont * 0.55) / Math.max(40, widthPx - 14)), 1, 5);
     const labelH = lines * nameFont * 1.2 + (dish.kind === "tray" && wide ? 22 : 16) + 5;
     const h = dishH + labelH;
     const cx = clamp(center.x, widthPx / 2 + 2, Math.max(widthPx / 2 + 2, viewW - widthPx / 2 - 2));
-    const cy = center.y + labelH / 2;
+    const cy = center.y + labelH / 2 + dishH * 0.16;
     // offscreen uses the unclamped centre, so dishes panned out of view
     // hide their plates instead of piling them up on the screen edge
     const offscreen = center.behind || center.x < -30 || center.x > viewW + 30 || cy < -70 || cy > viewH + 70;
@@ -1296,7 +1296,11 @@ function buildScene(
       // clipped at the left edge — and lift it clear of the carpet so
       // its lower rim never sinks into the cloth and gets cut off.
       const radiusFactor = d.dish.vessel === "tray" ? 1.24 : 1.02;
-      const endScale = clamp((halfW * 0.44) / radiusFactor, 0.85, 1.62);
+      // non-tray pictures are narrower than a tray, so they scale up
+      // further to fill their half of the screen just as fully
+      const endScale = d.dish.vessel === "tray"
+        ? clamp((halfW * 0.44) / radiusFactor, 0.85, 1.62)
+        : clamp((halfW * 0.5) / radiusFactor, 0.85, 1.95);
       const endR = endScale * radiusFactor;
       const anchorY = clamp(endR * 0.72 + 0.3, 1.3, 1.85);
       const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, anchorY, want.target.z + 0.85);
@@ -1309,7 +1313,7 @@ function buildScene(
       d.dish.spin.rotation.y = e * Math.PI * 2 + (d.t >= 1 && !reduced ? Math.sin(time * 0.7) * 0.16 : 0);
       d.dish.dim = 1;
       if (d.dish.foodMat.map) d.dish.foodMat.color.setScalar(1);
-      d.dish.foodMat.opacity = 1;
+      d.dish.foodMat.opacity = d.dish.foodMat.map ? 1 : 0;
       d.dish.baseMat.opacity = 1;
       d.dish.aoMat.opacity = 0.3;
       d.dish.nameMat.opacity = 1;

@@ -400,3 +400,11 @@ export const TRAY_PRELOAD_IMGS: string[] = [
   "tray-tawfeer", "tray-laylat", "tray-royal", "tray-torta",
   "tray-arees", "tray-wohosh", "tray-habayeb",
 ].map((k) => DISH[k]!).filter(Boolean);
+
+// Every dish/piece picture on the site, for the background preload that
+// runs after the intro: once these are in the browser cache, opening a
+// category or a dish never waits on the network or shows a missing
+// picture. Trays go first (above); the rest follow in small batches.
+export const ALL_PRELOAD_IMGS: string[] = [
+  ...new Set([...Object.values(DISH), ...Object.values(PIECE)]),
+];
