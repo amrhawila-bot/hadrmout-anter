@@ -26,6 +26,8 @@ function prefetchImg(src: string) {
   img.fetchPriority = "high";
   img.decoding = "async";
   img.src = src;
+  // Decode now, not on tap, so the tray paints the instant it opens.
+  img.decode().catch(() => {});
 }
 // Rice-tray bases are named with their price («صينية رز بـ250 جنيه»); the
 // price is shown beside the name anyway, so display the name without it.
@@ -516,12 +518,12 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto">
       <section role="dialog" aria-label={item.name}
-        className="mx-auto flex min-h-full w-full max-w-5xl flex-row items-start justify-center gap-2 px-3 pt-5 pb-3 sm:gap-10 sm:px-4 sm:pt-8">
+        className="mx-auto flex min-h-full w-full max-w-5xl flex-row items-start justify-center gap-1.5 px-2 pt-4 pb-3 sm:gap-8 sm:px-4 sm:pt-8">
         {/* The tray spins a full turn in the 3D scene as it grows into its
             side of the screen, steaming, while the details open opposite
             it and the rest of the carpet stays dimmed behind. The flat
             picture only appears when WebGL is unavailable. */}
-        <div aria-hidden={!showImg} className="order-2 w-[46%] max-w-[540px] shrink-0 sm:w-auto">
+        <div aria-hidden={!showImg} className="order-2 w-[56%] max-w-[640px] shrink-0 sm:w-auto">
           {showImg && (
             <span className="relative mt-9 block sm:mt-16">
               <span aria-hidden="true" className="steam-wisp" style={{ left: "34%", animationDelay: "0s" }} />
@@ -529,23 +531,23 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
               <span aria-hidden="true" className="steam-wisp" style={{ left: "57%", animationDelay: "1.3s" }} />
               <span aria-hidden="true" className="steam-wisp" style={{ left: "68%", animationDelay: "1.95s" }} />
               <img key={shownImg} src={shownImg} alt={item.name} draggable={false}
-                className="detail-dish-in dish-cutout h-[min(64vw,38dvh)] w-full object-contain sm:h-[min(42vw,48dvh)] sm:w-[min(42vw,52dvh)]" />
+                className="detail-dish-in dish-cutout h-[min(74vw,44dvh)] w-full object-contain sm:h-[min(46vw,52dvh)] sm:w-[min(46vw,56dvh)]" />
             </span>
           )}
         </div>
 
         {/* Soft dark backdrop: the name/description often cross the
             carpet's heritage band, which ate the text visually. */}
-        <div className="detail-in order-1 w-[54%] max-w-md rounded-3xl bg-[#1c0708]/42 px-3 py-3 text-right shadow-2xl backdrop-blur-[3px] sm:w-auto sm:px-5">
-          <h2 className="font-ruqaa pt-1 text-[24px] leading-[1.35] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[52px] sm:leading-[1.35]">
+        <div className="detail-in order-1 w-[44%] max-w-sm rounded-3xl bg-[#1c0708]/42 px-2.5 py-2.5 text-right shadow-2xl backdrop-blur-[3px] sm:w-auto sm:px-5 sm:py-4">
+          <h2 className="font-ruqaa pt-0.5 text-[20px] leading-[1.4] font-bold text-balance text-[#ffd51e] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[44px] sm:leading-[1.35]">
             {item.name}
           </h2>
           {item.description && (
-            <p className="mt-1 text-[12.5px] leading-5 font-bold text-[#fff6e6]/95 [text-shadow:0_1px_6px_rgba(0,0,0,.95)] sm:text-sm sm:leading-6">
+            <p className="mt-1 text-[12px] leading-[1.6] font-bold text-[#fff6e6]/95 [text-shadow:0_1px_6px_rgba(0,0,0,.95)] sm:text-sm sm:leading-6">
               {item.description}
             </p>
           )}
-          <p className="mt-1 text-[40px] leading-none font-black tracking-tight text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[64px]">
+          <p className="mt-1.5 text-[34px] leading-none font-black tracking-tight whitespace-nowrap text-[#fffaf0] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] sm:text-[56px]">
             {num(unit)}<span className="mr-2 text-base font-extrabold text-[#ffd51e] sm:text-xl">ج.م</span>
           </p>
 
@@ -610,7 +612,7 @@ function DishFocus({ item, categories, imgSrc, showImg, onVariantImg, chestAppli
           </div>
           {/* One primary action; the rest is a single quiet row, like the
               reference detail — no stack of five buttons over the carpet. */}
-          <div className="mt-3 flex flex-wrap items-center justify-start gap-1 text-[12.5px] font-extrabold">
+          <div className="mt-2.5 flex flex-wrap items-center justify-start gap-1 text-[11.5px] font-extrabold">
             <button type="button" onClick={onBackToCategory}
               className="min-h-0 rounded-full bg-[#1c0708]/45 px-3 py-1.5 text-[#fff6e6] backdrop-blur">
               {backLabel}

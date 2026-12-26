@@ -397,7 +397,9 @@ function buildScene(
   const weak = softwareGL || (navigator.hardwareConcurrency ?? 4) <= 2 || (nav.deviceMemory ?? 4) <= 2;
 
   const renderer = new THREE.WebGLRenderer({ antialias: !weak, powerPreference: "high-performance" });
-  renderer.setPixelRatio(weak || reduced ? 1 : Math.min(window.devicePixelRatio, 1.6));
+  // Render at (near) native resolution: capping at 1.6 on a DPR-2.6
+  // phone upscaled the whole canvas and made every tray pixelated.
+  renderer.setPixelRatio(weak || reduced ? 1 : Math.min(window.devicePixelRatio, 2.25));
   renderer.shadowMap.enabled = !weak;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -971,9 +973,9 @@ function buildScene(
   // it), both rows well inside the carpet bands so no tray or name
   // plate is ever clipped by an edge.
   const TRAY_LAYOUT = [
-    { x: -5.05, z: -3.3, R: 1.46 }, { x: -1.68, z: -3.3, R: 1.46 },
-    { x: 1.68, z: -3.3, R: 1.46 }, { x: 5.05, z: -3.3, R: 1.46 },
-    { x: -3.55, z: 1.35, R: 1.56 }, { x: 0, z: 1.35, R: 1.56 }, { x: 3.55, z: 1.35, R: 1.56 },
+    { x: -5.05, z: -3.3, R: 1.57 }, { x: -1.68, z: -3.3, R: 1.57 },
+    { x: 1.68, z: -3.3, R: 1.57 }, { x: 5.05, z: -3.3, R: 1.57 },
+    { x: -3.55, z: 1.35, R: 1.68 }, { x: 0, z: 1.35, R: 1.68 }, { x: 3.55, z: 1.35, R: 1.68 },
   ];
 
   function layoutCategory(items: SceneItem[]) {
@@ -1010,9 +1012,12 @@ function buildScene(
         catDishes.set(item.id, dish);
       }
       dish.item = item;
-      dish.R = R;
+      // Named/family trays read bigger than single dishes in their
+      // category too (their pictures carry a transparent safety margin).
+      const dishR = /صينية|أفراد/.test(item.name) ? R * 1.2 : R;
+      dish.R = dishR;
       dish.basePos.set(x, 0, z);
-      dish.group.scale.setScalar(R);
+      dish.group.scale.setScalar(dishR);
     });
     for (const [id, dish] of [...catDishes]) {
       if (!items.some((i) => i.id === id)) { disposeDish(dish); catDishes.delete(id); }
@@ -1356,7 +1361,8 @@ function buildScene(
     // detail dish: spins up to its side of the screen, steaming
     if (detail) {
       const d = detail;
-      d.t = clamp(d.t + dt / 1.15, 0, 1);
+      // Fast settle (~0.55s): a slow spin reads as the picture loading.
+      d.t = clamp(d.t + dt / 0.55, 0, 1);
       const e = easeInOut(d.t);
       const halfW = want.tanHalf * want.aspect * want.dist;
       // Size the focused dish from the visible width so the WHOLE tray
@@ -1364,15 +1370,14 @@ function buildScene(
       // clipped at the left edge — and lift it clear of the carpet so
       // its lower rim never sinks into the cloth and gets cut off.
       const radiusFactor = d.dish.vessel === "tray" ? 1.24 : 1.02;
-      // The dish floats toward the camera, so perspective magnifies it
-      // beyond the target-plane half-width: size it from a third of
-      // the half-width and centre it just past the quarter mark, so
-      // anchor + radius stays inside the magnified frustum and the
-      // whole tray (rim included) clears the left edge.
-      const endScale = clamp((halfW * 0.33) / radiusFactor, 0.8, 1.55);
+      // The tray is the hero: it fills ~47% of the screen width,
+      // centred at ~28% from the left so the whole rim clears the
+      // left edge and the smaller price/components panel beside it
+      // (right ~44%) never covers the food.
+      const endScale = clamp((halfW * 0.49) / radiusFactor, 0.8, 2.3);
       const endR = endScale * radiusFactor;
-      const anchorY = clamp(endR * 0.72 + 0.3, 1.25, 1.85);
-      const anchor = new THREE.Vector3(want.target.x - halfW * 0.5, anchorY, want.target.z + 0.85);
+      const anchorY = clamp(endR * 0.62 + 0.3, 1.25, 2.1);
+      const anchor = new THREE.Vector3(want.target.x - halfW * 0.44, anchorY, want.target.z + 0.85);
       const pos = d.startPos.clone().lerp(anchor, e);
       pos.y += Math.sin(e * Math.PI) * 1.15;
       if (d.t >= 1 && !reduced) pos.y += Math.sin(time * 1.4) * 0.05;

@@ -2,7 +2,7 @@
 // CSS) are immutable, so they are served cache-first and appear
 // instantly on repeat visits. The HTML shell stays network-first so
 // a new deployment is picked up immediately.
-const CACHE = "hadrmout-anter-v2";
+const CACHE = "hadrmout-anter-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
